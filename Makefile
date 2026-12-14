@@ -1,4 +1,4 @@
-.PHONY: install lint format typecheck test check
+.PHONY: install lint format typecheck test check tf-check
 
 install:
 	uv sync --all-groups
@@ -18,3 +18,6 @@ test:
 	uv run pytest
 
 check: lint typecheck test
+
+tf-check:
+	cd deploy/terraform && terraform fmt -check -recursive && terraform init -backend=false -input=false && terraform validate && terraform test
