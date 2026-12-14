@@ -19,6 +19,9 @@ htmlcov/
 venv/
 .uv-cache/
 
+# Local runtime data (LLM cache and usage log)
+.opspilot/
+
 # Environment variables
 .env
 .env.*
