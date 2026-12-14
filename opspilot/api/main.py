@@ -1,12 +1,13 @@
-from fastapi import FastAPI
+from typing import Annotated
 
-from opspilot.config import get_settings
+from fastapi import Depends, FastAPI
+
+from opspilot.config import Settings, get_settings
 
 app = FastAPI(title="OpsPilot")
 
 
 @app.get("/healthz")
-def healthz() -> dict[str, str]:
+def healthz(settings: Annotated[Settings, Depends(get_settings)]) -> dict[str, str]:
     """Return service health status and active environment."""
-    settings = get_settings()
     return {"status": "ok", "env": settings.ENV}

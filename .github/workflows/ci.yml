@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   check:
     name: Lint, Typecheck, and Test
@@ -35,6 +38,9 @@ jobs:
   secrets-scan:
     name: Secret Scan (Gitleaks)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read # gitleaks-action lists PR commits via the API
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
