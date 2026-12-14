@@ -12,7 +12,7 @@ what an Azure for Students subscription allows before the real deployment
 | VNet + subnet | `vnet-opspilot-dev`, `snet-vm` | `10.20.0.0/16`, `10.20.1.0/24` |
 | NSG | `nsg-opspilot-dev` | Inbound SSH only, only from `allowed_ssh_cidrs` |
 | Public IP | `pip-opspilot-dev` | Standard SKU, static |
-| Linux VM | `vm-opspilot-dev` | Ubuntu 24.04, `Standard_B2s` by default, SSH key only |
+| Linux VM | `vm-opspilot-dev` | Ubuntu 24.04, `Standard_B2s_v2` (2 vCPU, 8 GB) by default, SSH key only |
 | Container Registry | `acropspilotdev<random>` | Basic SKU, admin user disabled |
 
 Guardrails enforced by variable validation:
@@ -59,11 +59,35 @@ terraform test
 
 ## Results on Azure for Students
 
-Fill in after the first real `apply` (plan acceptance criterion for task 0.3):
+First real run: 2026-12-14 (task 0.3).
 
 | Item | Value |
 |---|---|
-| Region that worked | _TODO_ |
-| VM size that worked | _TODO_ |
-| Regions/sizes refused (quota or policy) | _TODO_ |
-| Time for apply / destroy | _TODO_ |
+| Region that worked | `koreacentral` |
+| VM size that worked | `Standard_B2s_v2` (2 vCPU, 8 GB); Ubuntu 24.04.5 booted, 7.7 GiB RAM visible |
+| Container Registry | Basic SKU created in `koreacentral`, admin user disabled |
+| Regions allowed by policy | `centralindia`, `malaysiawest`, `indiasouthcentral`, `koreacentral`, `uaenorth` (policy "Allowed resource deployment regions"); everything else, including `southeastasia`, fails with `RequestDisallowedByAzure` |
+| VM sizes refused | `Standard_B2s` and `Standard_B2ms` are `NotAvailableForSubscription` in every allowed region except `indiasouthcentral`; `malaysiawest` offers no B2 size at all |
+| Quota (koreacentral) | 6 regional vCPU, 10 vCPU for the Bsv2 family |
+| Time for apply | about 2 minutes (VM 50 s) |
+
+How to re-check what a subscription allows:
+
+```powershell
+az policy assignment list --disable-scope-strict-match --query "[].parameters.listOfAllowedLocations.value" -o json
+az vm list-skus --location koreacentral --resource-type virtualMachines --all --query "[?starts_with(name,'Standard_B2')].{name:name, restricted:join(',', restrictions[].reasonCode)}" -o table
+az vm list-usage --location koreacentral -o table
+```
+
+### Known issue: SSH from a home connection with rotating IPs
+
+Some ISPs send each connection out through a different public IP, so a single
+`/32` in `allowed_ssh_cidrs` does not match reliably and SSH times out even
+though the VM is healthy. Check with two services
+(`Invoke-RestMethod https://api.ipify.org` and `https://ifconfig.me/ip`); if
+they disagree, the IP is rotating. The VM can still be checked without any
+inbound port:
+
+```powershell
+az vm run-command invoke -g rg-opspilot-dev -n vm-opspilot-dev --command-id RunShellScript --scripts "uname -a; free -h"
+```
