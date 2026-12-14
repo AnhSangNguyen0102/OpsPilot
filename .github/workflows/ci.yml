@@ -35,6 +35,31 @@ jobs:
       - name: Run pytest
         run: uv run pytest
 
+  terraform:
+    name: Terraform fmt, validate, and test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: deploy/terraform
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Check formatting
+        run: terraform fmt -check -recursive
+
+      - name: Init (no backend, no Azure credentials)
+        run: terraform init -backend=false -input=false
+
+      - name: Validate
+        run: terraform validate
+
+      - name: Test with mock providers
+        run: terraform test
+
   secrets-scan:
     name: Secret Scan (Gitleaks)
     runs-on: ubuntu-latest
