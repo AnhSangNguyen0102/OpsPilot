@@ -26,6 +26,25 @@ variable "github_repository" {
   }
 }
 
+variable "github_owner_id" {
+  description = "Numeric ID of the repository owner. GitHub puts it in the OIDC subject (repo:<owner>@<owner_id>/<repo>@<repo_id>:...). Find it with: curl https://api.github.com/repos/<owner>/<repo>. Set to null for the legacy name-only subject."
+  type        = number
+  default     = 275095696
+  nullable    = true
+}
+
+variable "github_repository_id" {
+  description = "Numeric ID of the repository, used with github_owner_id in the OIDC subject. Set to null for the legacy name-only subject."
+  type        = number
+  default     = 1495740516
+  nullable    = true
+
+  validation {
+    condition     = (var.github_repository_id == null) == (var.github_owner_id == null)
+    error_message = "Set both github_owner_id and github_repository_id, or neither."
+  }
+}
+
 variable "github_environment" {
   description = "GitHub Actions environment whose jobs may log in. Only jobs that declare this environment get a matching token subject."
   type        = string
