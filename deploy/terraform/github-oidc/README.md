@@ -10,7 +10,7 @@ token only if the token's subject matches the federated credential here.
 |---|---|---|
 | Resource group | `rg-opspilot-ci` | Separate from the VM stack, which is destroyed after tests |
 | User-assigned managed identity | `id-opspilot-ci-github` | Free; cannot have a client secret |
-| Federated credential | `github-azure-dev` | Trusts only `repo:AnhSangNguyen0102/OpsPilot:environment:azure-dev` |
+| Federated credential | `github-azure-dev` | Trusts only `repo:AnhSangNguyen0102@275095696/OpsPilot@1495740516:environment:azure-dev` |
 | Role assignment | Reader on the subscription | Enough for `az account show`; widened later (task 7.4) |
 
 Why a managed identity instead of an App registration: it lives in a resource
@@ -44,6 +44,17 @@ the workflow runs; restrict it to the `main` branch under
 
 Run **Actions → Azure login check → Run workflow**. Success = the job prints
 the subscription name and `Enabled`.
+
+## Subject format
+
+GitHub's OIDC subject now embeds immutable IDs:
+`repo:<owner>@<owner_id>/<repo>@<repo_id>:environment:<env>`. The first run
+with the name-only subject failed with `AADSTS700213: No matching federated
+identity record found`, and the error message shows the exact subject GitHub
+sent. The IDs are public; read them with
+`curl https://api.github.com/repos/<owner>/<repo>` (`owner.id` and `id`).
+Setting `github_owner_id` and `github_repository_id` to `null` falls back to
+the legacy format.
 
 ## Tests (offline)
 

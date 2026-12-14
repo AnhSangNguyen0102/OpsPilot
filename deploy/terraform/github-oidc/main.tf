@@ -18,7 +18,17 @@ locals {
   )
 
   # Subject GitHub puts in the token for a job that runs in this environment.
-  github_subject = "repo:${var.github_repository}:environment:${var.github_environment}"
+  # GitHub now embeds immutable owner and repository IDs, so a renamed or
+  # re-created repository with the same name cannot match:
+  #   repo:<owner>@<owner_id>/<repo>@<repo_id>:environment:<env>
+  github_owner = split("/", var.github_repository)[0]
+  github_repo  = split("/", var.github_repository)[1]
+  github_repository_claim = (
+    var.github_owner_id == null
+    ? var.github_repository
+    : "${local.github_owner}@${var.github_owner_id}/${local.github_repo}@${var.github_repository_id}"
+  )
+  github_subject = "repo:${local.github_repository_claim}:environment:${var.github_environment}"
 }
 
 data "azurerm_subscription" "current" {}

@@ -22,8 +22,8 @@ run "trusts_only_the_github_environment" {
   command = apply
 
   assert {
-    condition     = azurerm_federated_identity_credential.github_environment.subject == "repo:AnhSangNguyen0102/OpsPilot:environment:azure-dev"
-    error_message = "Subject must pin the repository and the environment."
+    condition     = azurerm_federated_identity_credential.github_environment.subject == "repo:AnhSangNguyen0102@275095696/OpsPilot@1495740516:environment:azure-dev"
+    error_message = "Subject must pin the repository (with immutable IDs) and the environment."
   }
 
   assert {
@@ -74,4 +74,28 @@ run "refuses_malformed_repository" {
   }
 
   expect_failures = [var.github_repository]
+}
+
+run "legacy_subject_without_ids" {
+  command = plan
+
+  variables {
+    github_owner_id      = null
+    github_repository_id = null
+  }
+
+  assert {
+    condition     = azurerm_federated_identity_credential.github_environment.subject == "repo:AnhSangNguyen0102/OpsPilot:environment:azure-dev"
+    error_message = "Without IDs the subject must use the legacy name-only format."
+  }
+}
+
+run "refuses_half_set_ids" {
+  command = plan
+
+  variables {
+    github_repository_id = null
+  }
+
+  expect_failures = [var.github_repository_id]
 }
