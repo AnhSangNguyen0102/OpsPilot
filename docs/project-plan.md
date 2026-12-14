@@ -6,9 +6,8 @@ AI Incident Copilot cho hệ thống chạy trên Kubernetes — kế hoạch ng
 
 > **Ngôn ngữ chính:** Python 3.12 · **Cloud:** Azure (VM + k3s) · **Thời gian:** tuần 0 + 8 tuần (~10–12 giờ/tuần)
 
-> **Điểm nhấn để phỏng vấn:** evidence kiểm chứng theo số liệu, Snapshot Record & Replay, ablation tool có tham số vs PromQL tự do
 
-_Dự án 1/2 · Người đọc: AnhSangNguyen0102 · Ngày lập: 13/12/2026_
+_Dự án 1/2 · Người đọc: AnhSangNguyen · Ngày lập: 13/12/2026_
 
 ---
 
