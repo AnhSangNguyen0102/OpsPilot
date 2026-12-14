@@ -1,0 +1,18 @@
+# Copy to terraform.tfvars (git-ignored) and fill in.
+# Placeholder values only: never commit real keys, IPs or subscription IDs.
+
+location = "koreacentral"
+
+# Your public IP with /32. Find it with: (Invoke-RestMethod https://api.ipify.org)
+allowed_ssh_cidrs = ["203.0.113.7/32"]
+
+# Contents of your public key, e.g. ~/.ssh/id_ed25519.pub
+ssh_public_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPLACEHOLDERPLACEHOLDERPLACEHOLDER you@example"
+
+# Optional overrides
+# vm_size     = "Standard_B2s_v2"
+# environment = "dev"
+# tags = {
+#   owner      = "your-name"
+#   cost_center = "student"
+# }
