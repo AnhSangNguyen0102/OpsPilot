@@ -46,3 +46,6 @@ override.tf.json
 *~
 .DS_Store
 Thumbs.db
+
+# Local-only AI assistant instructions (kept on this machine, not on GitHub)
+AGENTS.md
