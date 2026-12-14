@@ -21,3 +21,4 @@ check: lint typecheck test
 
 tf-check:
 	cd deploy/terraform && terraform fmt -check -recursive && terraform init -backend=false -input=false && terraform validate && terraform test
+	cd deploy/terraform/github-oidc && terraform init -backend=false -input=false && terraform validate && terraform test

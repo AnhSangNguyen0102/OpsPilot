@@ -1,0 +1,31 @@
+name: Azure login check
+
+# Task 0.4: prove GitHub Actions can log in to Azure with OIDC (no stored secrets).
+# Manual trigger only, so pull requests (including from forks) never get an Azure token.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  az-account-show:
+    name: az account show (OIDC)
+    runs-on: ubuntu-latest
+    # The federated credential trusts only jobs in this environment
+    # (subject repo:<owner>/<repo>:environment:azure-dev).
+    environment: azure-dev
+    permissions:
+      contents: read
+      id-token: write # lets the job request a GitHub OIDC token
+    steps:
+      - name: Log in to Azure with OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      # Logs of a public repository are public: print names and state only, no IDs.
+      - name: Show the active subscription
+        run: az account show --query "{subscription:name, state:state, loginType:user.type}" -o table
