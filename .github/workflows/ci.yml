@@ -36,11 +36,17 @@ jobs:
         run: uv run pytest
 
   terraform:
-    name: Terraform fmt, validate, and test
+    name: Terraform fmt, validate, and test (${{ matrix.dir }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dir:
+          - deploy/terraform
+          - deploy/terraform/github-oidc
     defaults:
       run:
-        working-directory: deploy/terraform
+        working-directory: ${{ matrix.dir }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
