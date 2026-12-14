@@ -32,9 +32,9 @@ variable "tags" {
 }
 
 variable "vm_size" {
-  description = "VM size. B-series is the cheapest family that can run k3s; check quota if apply fails."
+  description = "VM size. B2s_v2 = 2 vCPU, 8 GB, enough for k3s plus the observability stack. Check `az vm list-skus` if apply fails."
   type        = string
-  default     = "Standard_B2s"
+  default     = "Standard_B2s_v2"
 }
 
 variable "os_disk_type" {
