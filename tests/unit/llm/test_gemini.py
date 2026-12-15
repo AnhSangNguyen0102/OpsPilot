@@ -6,7 +6,7 @@ import pytest
 from google.genai import types
 
 from opspilot.llm.gemini import GeminiProvider
-from opspilot.llm.types import LLMError, LLMRequest, Message
+from opspilot.llm.schemas import LLMError, LLMRequest, Message
 
 
 class FakeModels:

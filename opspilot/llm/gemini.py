@@ -4,7 +4,7 @@ from typing import Protocol
 
 from google.genai import types
 
-from opspilot.llm.types import LLMError, LLMRequest, ProviderResponse, TokenUsage
+from opspilot.llm.schemas import LLMError, LLMRequest, ProviderResponse, TokenUsage
 
 
 class _Models(Protocol):

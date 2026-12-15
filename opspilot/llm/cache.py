@@ -3,7 +3,7 @@
 import sqlite3
 from datetime import datetime
 
-from opspilot.llm.types import ProviderResponse
+from opspilot.llm.schemas import ProviderResponse
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS llm_cache (
