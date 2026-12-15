@@ -110,7 +110,7 @@ opspilot/
 │   ├── tools/ (metrics.py, logs.py, k8s.py, deploys.py, runbooks.py, catalog.yaml)
 │   ├── backends/ (live.py, snapshot.py)   # same interface, two implementations
 │   ├── executor/ (actions.py, allowlist.py, audit.py)
-│   ├── llm/ (adapter.py, cost.py, cache.py)
+│   ├── llm/ (client.py, schemas.py, usage.py, cache.py, gemini.py)
 │   └── worker.py
 ├── faults/ (catalog.yaml, inject.py, reset.py)   # typer CLI
 ├── eval/ (record.py, replay.py, score.py, report.py, labels/, snapshots/)
@@ -151,7 +151,7 @@ Mỗi dòng là một đơn vị công việc nên làm trong một buổi (2–
 | 0.2 | Đăng ký Azure for Students; budget alert; tag chuẩn | Azure Portal | Có alert $5/$15/$30 | 1 |
 | 0.3 | Terraform tạo 1 VM Linux nhỏ + Container Registry, rồi destroy | HCL, azurerm | Ghi lại region/dòng VM dùng được | 3 |
 | 0.4 | GitHub Actions đăng nhập Azure bằng OIDC | azure/login, Entra federated credential | Job "az account show" chạy được | 2 |
-| 0.5 | Lớp LLM adapter + ghi log token/chi phí + cache theo hash | llm/adapter.py, google-genai, sqlite3 | Test gọi thử ghi đúng log | 3 |
+| 0.5 | Lớp LLM adapter + ghi log token/chi phí + cache theo hash | llm/client.py, google-genai, sqlite3 | Test gọi thử ghi đúng log | 3 |
 
 ### Tuần 1 — ShopLite và observability tối giản
 

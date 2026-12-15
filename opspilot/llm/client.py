@@ -10,7 +10,8 @@ from datetime import UTC, datetime
 
 from opspilot.config import Settings
 from opspilot.llm.cache import ResponseCache
-from opspilot.llm.cost import (
+from opspilot.llm.schemas import LLMError, LLMProvider, LLMRequest, LLMResponse, TokenUsage
+from opspilot.llm.usage import (
     DEFAULT_PRICES,
     ModelPrice,
     Status,
@@ -18,8 +19,7 @@ from opspilot.llm.cost import (
     UsageRecord,
     connect,
 )
-from opspilot.llm.cost import estimate_cost as _estimate_cost
-from opspilot.llm.types import LLMError, LLMProvider, LLMRequest, LLMResponse, TokenUsage
+from opspilot.llm.usage import estimate_cost as _estimate_cost
 
 Clock = Callable[[], datetime]
 Timer = Callable[[], float]
