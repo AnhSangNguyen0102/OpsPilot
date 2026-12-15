@@ -95,4 +95,4 @@ as the commander, approves an allowlisted action.
    alarm handling, unsafe action rate, time and cost per incident.
 
 The report template derived from this is in
-[incident-report-template.md](incident-report-template.md).
+[docs/templates/incident-report.md](../templates/incident-report.md).
