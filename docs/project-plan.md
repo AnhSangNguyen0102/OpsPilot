@@ -116,7 +116,7 @@ opspilot/
 ├── eval/ (record.py, replay.py, score.py, report.py, labels/, snapshots/)
 ├── loadtest/ (locustfile.py)
 ├── deploy/ (helm/, k8s/, prometheus-rules/, terraform/)
-├── docs/ (research/, adr/, runbooks/)
+├── docs/ (research/, adr/, runbooks/, templates/)
 └── tests/ (unit/, integration/)
 ```
 
