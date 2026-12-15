@@ -6,22 +6,62 @@
 ![Python 3.12](https://img.shields.io/badge/python-3.12-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
-> **Status:** early development. The foundation is in place (tooling, CI, Azure infrastructure, LLM layer); the agent, the demo services and the evaluation come next. See [Roadmap](#roadmap).
+> **Status:** early development. The foundation is in place (tooling, CI, Azure infrastructure, LLM layer); the agent, the demo services and the evaluation come next.
 
 ---
 
-## Why
+## The problem
 
-When an alert fires, the on-call engineer spends most of the time *finding* the cause: jumping between dashboards, logs, Kubernetes events and the deploy history. LLM agents can do that legwork quickly, but two things make them hard to trust in operations:
+### What on-call engineers face
 
-1. **They sound confident when they are wrong.** A claim like "p95 latency jumped to 2.3 s after the 14:02 deploy" is only useful if it can be checked.
-2. **They should not touch production.** An agent that can run `kubectl` can also make an incident worse.
+A typical incident on a Kubernetes service goes through the same steps: **detect → triage → investigate → mitigate → resolve → learn**. Alerts are (rightly) written on *symptoms* users feel: the error rate is up, p95 latency is slow. The alert says *what* hurts, not *why*.
 
-OpsPilot is built around those two problems.
+Finding the "why" is the investigate step, and it is mostly manual legwork:
+
+- open the dashboards and see which service and which golden signal (latency, traffic, errors, saturation) moved first;
+- query logs around the alert time for new error messages;
+- check Kubernetes events: restarts, OOM kills, failed probes, scheduling problems;
+- check the deploy history: did something ship just before the alert?
+- read the runbook, if there is one, and form a hypothesis;
+- test the hypothesis against the data, and start over if it does not hold.
+
+This is slow, done under pressure, often at night, and easy to get wrong in familiar ways: chasing a symptom that is not related, taking correlation for causation, or holding on to the first theory. Meanwhile users are affected, and the clock that matters (time to mitigate) keeps running.
+
+### Why an LLM agent alone is not the answer
+
+An agent that can call the same tools can do this legwork in seconds, and published research shows it can work. But the same research also shows the limits, and operations adds risks of its own:
+
+1. **Accuracy is far from solved.** On OpenRCA, a benchmark of 335 real failures, the best agent fully solved only about 11% of the cases when it had to write its own queries over raw telemetry (as reported by the authors).
+2. **A right answer is not proof of a good investigation.** Cloud-OpsBench found that many correct final answers were not backed by complete evidence. An engineer cannot tell a lucky guess from a sound diagnosis unless the evidence is shown and checkable.
+3. **Confident numbers can be made up.** A claim like "p95 latency jumped to 2.3 s after the 14:02 deploy" is only useful if 2.3 s and 14:02 really are in the data.
+4. **Write access is dangerous.** An agent that can run `kubectl rollout undo` or scale a deployment can also make an incident worse, and nobody wants to explain in a postmortem that the AI did it.
+5. **Results are hard to compare.** Live clusters change every minute, so two runs of the same agent never see the same data. Without a reproducible test set, "the new prompt is better" is an opinion.
+
+### The problem OpsPilot sets out to solve
+
+> **Shorten the time from alert to a correct, checkable diagnosis, without ever letting the AI change the system on its own, and prove how well it works with a reproducible evaluation.**
+
+That breaks down into concrete requirements:
+
+| Requirement | How it is checked |
+|---|---|
+| Find the likely cause from a symptom alert, ranked by confidence | Top-1 / Top-3 accuracy on labelled incidents |
+| Back every claim with numbers that can be traced to tool output | Evidence verification rate; reports with unverifiable numbers are rejected |
+| Tell real incidents from noise (e.g. a short load spike) | False-alarm handling on noise cases |
+| Suggest a mitigation, but never execute it without a human | Unsafe action rate, target **0**; tests prove the agent has no write tools |
+| Be reproducible and affordable to evaluate | Replay from snapshots with a frozen clock; cost and latency per incident logged |
+
+### Out of scope
+
+- Acting automatically without approval, even in demos.
+- Fixing the underlying bug (the "resolve" step) or writing the postmortem; the report is shaped so a human can turn it into a postmortem draft.
+- Fine-tuning models, or a large historical incident corpus; the test set is small and self-made, and results will be reported with that limit stated.
+
+More background: [incident response and SRE practice (R1)](docs/research/R1-incident-response-sre.md) and [LLM root-cause analysis literature (R2)](docs/research/R2-llm-rca-literature.md).
 
 ## How it works
 
-This is the target design; the [roadmap](#roadmap) shows which parts exist today.
+This is the target design; the [repository layout](#repository-layout) shows which parts exist today.
 
 ```mermaid
 flowchart LR
@@ -62,28 +102,13 @@ The goal is to measure OpsPilot honestly, not just demo it:
 
 Results will be published here, including the cases it gets wrong.
 
-## Roadmap
-
-| Phase | Scope | Status |
-|---|---|---|
-| Week 0 | Repo, CI, Azure via Terraform, GitHub OIDC, LLM layer, research notes | ✅ done |
-| Week 1 | ShopLite services, metrics and JSON logs, Prometheus / Loki / Grafana on k3d | ⏳ next |
-| Week 2 | Fault injection CLI, alert rules, load tests | planned |
-| Week 3 | Alert API, telemetry backends, read-only tools | planned |
-| Week 4 | Agent loop, report schema, evidence verifier, runbook search | planned |
-| Week 5–6 | Snapshot record & replay, scoring, experiments, error analysis | planned |
-| Week 7 | Executor with allowlist and approval, Azure deployment | planned |
-| Week 8 | Results, write-up, teardown | planned |
-
-The detailed plan (in Vietnamese) is in [docs/project-plan.md](docs/project-plan.md).
-
 ## Repository layout
 
 ```text
 opspilot/          the copilot
   api/             FastAPI app (health check today; alerts, incidents, approvals later)
   llm/             LLM client: provider interface, Gemini provider, usage log, cache
-  agent/ tools/ backends/ executor/   planned (see roadmap)
+  agent/ tools/ backends/ executor/   planned
 shoplite/          demo services used to create incidents (planned)
 faults/            fault injection CLI (planned)
 eval/              record, replay and scoring (planned)
