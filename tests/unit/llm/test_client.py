@@ -9,10 +9,10 @@ import pytest
 from pydantic import SecretStr
 
 from opspilot.config import Settings
-from opspilot.llm.adapter import LLMClient, build_llm_client
 from opspilot.llm.cache import ResponseCache
-from opspilot.llm.cost import ModelPrice, UsageLog, connect
-from opspilot.llm.types import LLMError, LLMRequest, Message, ProviderResponse, TokenUsage
+from opspilot.llm.client import LLMClient, build_llm_client
+from opspilot.llm.schemas import LLMError, LLMRequest, Message, ProviderResponse, TokenUsage
+from opspilot.llm.usage import ModelPrice, UsageLog, connect
 
 FIXED_NOW = datetime(2026, 12, 14, 9, 0, tzinfo=UTC)
 PRICES = {"fake-model": ModelPrice(input_per_mtok=1.0, output_per_mtok=10.0)}
