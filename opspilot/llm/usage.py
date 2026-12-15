@@ -7,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
-from opspilot.llm.types import TokenUsage
+from opspilot.llm.schemas import TokenUsage
 
 
 @dataclass(frozen=True)
