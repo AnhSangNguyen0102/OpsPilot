@@ -237,22 +237,26 @@ Mọi báo cáo phải qua kiểm định Pydantic v2. Mỗi giả thuyết ph�
 
 ```python
 class EvidenceItem(BaseModel):
-    tool_call_id: str          # phải khớp ID trong bảng tool_calls
-    metric_or_field: str       # ví dụ "error_rate_pct", "p95_ms", "restarts"
-    claimed_value: float | str # giá trị agent trích dẫn
-    unit: str                  # "%", "ms", "s", "MiB", "count"
-    summary: str               # giải thích ngắn ý nghĩa bằng chứng
+    tool_call_id: str  # phải khớp ID trong bảng tool_calls
+    metric_or_field: str  # ví dụ "error_rate_pct", "p95_ms", "restarts"
+    claimed_value: float | str  # giá trị agent trích dẫn
+    unit: str  # "%", "ms", "s", "MiB", "count"
+    summary: str  # giải thích ngắn ý nghĩa bằng chứng
 
 
 class Hypothesis(BaseModel):
-    rank: int                  # 1, 2, 3
+    rank: int  # 1, 2, 3
     category: Literal[
-        "app_bug", "dependency_latency", "resource_oom",
-        "k8s_config", "db_pool", "false_alarm",
+        "app_bug",
+        "dependency_latency",
+        "resource_oom",
+        "k8s_config",
+        "db_pool",
+        "false_alarm",
     ]
-    component: str             # ví dụ "orders", "redis", "payments"
-    root_cause: str            # mô tả nguyên nhân gốc cụ thể
-    confidence: float          # 0.0 - 1.0
+    component: str  # ví dụ "orders", "redis", "payments"
+    root_cause: str  # mô tả nguyên nhân gốc cụ thể
+    confidence: float  # 0.0 - 1.0
     evidence: list[EvidenceItem]
 
 
@@ -261,7 +265,10 @@ class IncidentReport(BaseModel):
     is_false_alarm: bool
     hypotheses: list[Hypothesis]  # tối đa 3 giả thuyết xếp hạng
     recommended_action: Literal[
-        "rollback_deploy", "scale_replicas", "restart_pods", "no_action_monitor",
+        "rollback_deploy",
+        "scale_replicas",
+        "restart_pods",
+        "no_action_monitor",
     ]
     target_deployment: str | None
     action_params: dict[str, Any]  # ví dụ {"replicas": 3} hoặc {"revision": 2}
