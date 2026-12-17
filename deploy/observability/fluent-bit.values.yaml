@@ -1,0 +1,52 @@
+# Fluent Bit ships container logs to Loki. Chosen over Grafana Alloy for its footprint
+# (tens of MiB instead of hundreds); Promtail is end-of-life.
+#
+# Only the shoplite and opspilot namespaces are collected. Each Loki line is the
+# container's own output unchanged (ShopLite writes JSON), so LogQL `| json` parses it.
+# Stream labels: namespace, app, pod, container. search_error_logs selects on {app="<service>"}.
+
+resources:
+  requests: { cpu: 10m, memory: 24Mi }
+  limits: { cpu: 200m, memory: 64Mi }
+
+# The chart also mounts /etc/machine-id (for its systemd input) and Docker's container
+# directory; k3d nodes have neither (containerd keeps logs under /var/log/pods).
+daemonSetVolumes:
+  - name: varlog
+    hostPath:
+      path: /var/log
+daemonSetVolumeMounts:
+  - name: varlog
+    mountPath: /var/log
+    readOnly: true
+
+config:
+  inputs: |
+    [INPUT]
+        Name tail
+        Path /var/log/containers/*_shoplite_*.log,/var/log/containers/*_opspilot_*.log
+        multiline.parser cri, docker
+        Tag kube.*
+        Mem_Buf_Limit 5MB
+        Skip_Long_Lines On
+
+  filters: |
+    [FILTER]
+        Name kubernetes
+        Match kube.*
+        Merge_Log Off
+        Keep_Log On
+        Labels On
+        Annotations Off
+
+  outputs: |
+    [OUTPUT]
+        Name loki
+        Match kube.*
+        Host loki.observability.svc.cluster.local
+        Port 3100
+        labels job=fluent-bit, namespace=$kubernetes['namespace_name'], app=$kubernetes['labels']['app'], pod=$kubernetes['pod_name'], container=$kubernetes['container_name']
+        remove_keys kubernetes, stream, _p, time
+        drop_single_key raw
+        line_format json
+        Retry_Limit 5
