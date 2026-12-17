@@ -1,0 +1,14 @@
+.git
+.github
+.venv
+.mypy_cache
+.pytest_cache
+.ruff_cache
+.opspilot
+.env
+.env.*
+**/__pycache__
+deploy
+docs
+eval
+tests
