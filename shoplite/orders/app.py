@@ -1,4 +1,3 @@
-import contextlib
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
@@ -7,12 +6,16 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 
 import httpx
+import structlog
 from fastapi import Depends, FastAPI, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 from shoplite.common.config import ShopliteSettings
 from shoplite.common.db import make_engine
+from shoplite.common.observability import instrument, make_client
 from shoplite.orders.repo import OrderRecord, OrderRepo, PostgresOrderRepo
+
+log = structlog.get_logger()
 
 
 class OrderIn(BaseModel):
@@ -54,19 +57,24 @@ async def _post(client: httpx.AsyncClient, service: str, path: str, body: Any) -
     try:
         return await client.post(path, json=body)
     except httpx.TimeoutException:
+        log.error("downstream timeout", target=service, path=path)
         raise HTTPException(status.HTTP_504_GATEWAY_TIMEOUT, f"{service} timed out") from None
-    except httpx.HTTPError:
+    except httpx.HTTPError as exc:
+        log.error("downstream unreachable", target=service, path=path, error=repr(exc))
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"{service} unreachable") from None
 
 
 def _downstream_error(service: str, resp: httpx.Response) -> HTTPException:
+    log.error("downstream error", target=service, status=resp.status_code)
     return HTTPException(status.HTTP_502_BAD_GATEWAY, f"{service} returned {resp.status_code}")
 
 
 async def _release(inventory: httpx.AsyncClient, body: OrderIn) -> None:
     """Best effort: give reserved stock back after the payment step failed."""
-    with contextlib.suppress(httpx.HTTPError):
+    try:
         await inventory.post("/reservations/release", json=body.model_dump())
+    except httpx.HTTPError as exc:
+        log.error("release failed, stock stays reserved", sku=body.sku, error=repr(exc))
 
 
 def create_app(deps: OrdersDeps | None = None) -> FastAPI:
@@ -84,19 +92,16 @@ def create_app(deps: OrdersDeps | None = None) -> FastAPI:
                 repo = PostgresOrderRepo(engine)
                 await repo.init_schema()
                 inventory = await stack.enter_async_context(
-                    httpx.AsyncClient(
-                        base_url=settings.INVENTORY_URL, timeout=settings.HTTP_TIMEOUT_S
-                    )
+                    make_client(settings.INVENTORY_URL, settings.HTTP_TIMEOUT_S)
                 )
                 payments = await stack.enter_async_context(
-                    httpx.AsyncClient(
-                        base_url=settings.PAYMENTS_URL, timeout=settings.HTTP_TIMEOUT_S
-                    )
+                    make_client(settings.PAYMENTS_URL, settings.HTTP_TIMEOUT_S)
                 )
                 app.state.deps = OrdersDeps(repo=repo, inventory=inventory, payments=payments)
             yield
 
     app = FastAPI(title="ShopLite orders", lifespan=lifespan)
+    instrument(app, "orders", ShopliteSettings().LOG_LEVEL)
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:

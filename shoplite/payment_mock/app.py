@@ -4,6 +4,9 @@ from typing import Literal
 from fastapi import FastAPI, status
 from pydantic import BaseModel, Field
 
+from shoplite.common.config import ShopliteSettings
+from shoplite.common.observability import instrument
+
 # Charges above this amount are declined, so the decline path can be exercised on demand.
 DECLINE_ABOVE_CENTS = 500_000
 
@@ -20,6 +23,7 @@ class ChargeOut(BaseModel):
 
 def create_app() -> FastAPI:
     app = FastAPI(title="ShopLite payment provider mock")
+    instrument(app, "payment-mock", ShopliteSettings().LOG_LEVEL)
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:
