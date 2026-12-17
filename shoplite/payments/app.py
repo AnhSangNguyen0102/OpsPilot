@@ -3,10 +3,14 @@ from contextlib import AsyncExitStack, asynccontextmanager
 from typing import Annotated, Literal
 
 import httpx
+import structlog
 from fastapi import Depends, FastAPI, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 from shoplite.common.config import ShopliteSettings
+from shoplite.common.observability import instrument, make_client
+
+log = structlog.get_logger()
 
 
 class PaymentIn(BaseModel):
@@ -38,13 +42,12 @@ def create_app(provider: httpx.AsyncClient | None = None) -> FastAPI:
             else:
                 settings = ShopliteSettings()
                 app.state.provider = await stack.enter_async_context(
-                    httpx.AsyncClient(
-                        base_url=settings.PAYMENT_PROVIDER_URL, timeout=settings.HTTP_TIMEOUT_S
-                    )
+                    make_client(settings.PAYMENT_PROVIDER_URL, settings.HTTP_TIMEOUT_S)
                 )
             yield
 
     app = FastAPI(title="ShopLite payments", lifespan=lifespan)
+    instrument(app, "payments", ShopliteSettings().LOG_LEVEL)
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:
@@ -57,14 +60,17 @@ def create_app(provider: httpx.AsyncClient | None = None) -> FastAPI:
                 "/charges", json={"reference": body.order_id, "amount_cents": body.amount_cents}
             )
         except httpx.TimeoutException:
+            log.error("downstream timeout", target="payment-provider")
             raise HTTPException(
                 status.HTTP_504_GATEWAY_TIMEOUT, "payment provider timed out"
             ) from None
-        except httpx.HTTPError:
+        except httpx.HTTPError as exc:
+            log.error("downstream unreachable", target="payment-provider", error=repr(exc))
             raise HTTPException(
                 status.HTTP_502_BAD_GATEWAY, "payment provider unreachable"
             ) from None
         if resp.status_code != status.HTTP_201_CREATED:
+            log.error("downstream error", target="payment-provider", status=resp.status_code)
             raise HTTPException(
                 status.HTTP_502_BAD_GATEWAY, f"payment provider returned {resp.status_code}"
             )
