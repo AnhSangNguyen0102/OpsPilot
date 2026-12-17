@@ -23,8 +23,10 @@ dev = [
 ]
 shoplite = [
     "asyncpg>=0.30",
+    "prometheus-client>=0.21",
     "redis>=5",
     "sqlalchemy[asyncio]>=2.0",
+    "structlog>=24",
 ]
 
 [build-system]
