@@ -21,6 +21,11 @@ dev = [
     "mypy",
     "pre-commit",
 ]
+shoplite = [
+    "asyncpg>=0.30",
+    "redis>=5",
+    "sqlalchemy[asyncio]>=2.0",
+]
 
 [build-system]
 requires = ["hatchling"]

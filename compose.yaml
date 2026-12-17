@@ -1,0 +1,65 @@
+# Local ShopLite stack (task 1.1): docker compose up --build
+# Then: curl -X POST localhost:8001/orders -H "content-type: application/json" \
+#         -d '{"sku": "SKU-001", "quantity": 2}'
+#
+# The Postgres password is a throwaway for this local stack only.
+
+x-shoplite: &shoplite
+  build:
+    context: .
+    dockerfile: shoplite/Dockerfile
+  image: shoplite:dev
+  environment:
+    SHOPLITE_DATABASE_URL: postgresql+asyncpg://shoplite:shoplite-local@postgres:5432/shoplite
+    SHOPLITE_REDIS_URL: redis://redis:6379/0
+    SHOPLITE_INVENTORY_URL: http://inventory:8000
+    SHOPLITE_PAYMENTS_URL: http://payments:8000
+    SHOPLITE_PAYMENT_PROVIDER_URL: http://payment-mock:8000
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: shoplite
+      POSTGRES_PASSWORD: shoplite-local
+      POSTGRES_DB: shoplite
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shoplite -d shoplite"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  payment-mock:
+    <<: *shoplite
+    command: ["uvicorn", "shoplite.payment_mock.app:app", "--host", "0.0.0.0", "--port", "8000"]
+
+  inventory:
+    <<: *shoplite
+    command: ["uvicorn", "shoplite.inventory.app:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports: ["8002:8000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  payments:
+    <<: *shoplite
+    command: ["uvicorn", "shoplite.payments.app:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports: ["8003:8000"]
+    depends_on: [payment-mock]
+
+  orders:
+    <<: *shoplite
+    ports: ["8001:8000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      inventory: { condition: service_started }
+      payments: { condition: service_started }
