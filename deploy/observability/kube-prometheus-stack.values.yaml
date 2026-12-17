@@ -1,0 +1,87 @@
+# kube-prometheus-stack for k3d / k3s, sized to share an 8 GB VM with ShopLite and OpsPilot.
+# Install: see deploy/observability/README.md
+
+# k3s runs the control plane inside one binary and does not expose these endpoints the
+# way kubeadm does; scraping them only produces "target down" alerts.
+kubeControllerManager: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeProxy: { enabled: false }
+kubeEtcd: { enabled: false }
+
+defaultRules:
+  rules:
+    etcd: false
+    kubeControllerManager: false
+    kubeSchedulerAlerting: false
+    kubeSchedulerRecording: false
+    kubeProxy: false
+
+prometheus:
+  prometheusSpec:
+    scrapeInterval: 15s
+    evaluationInterval: 15s
+    retention: 3d
+    retentionSize: 2GB
+    # Pick up ServiceMonitors/PodMonitors/rules from any namespace, not only this release's.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests: { cpu: 100m, memory: 400Mi }
+      limits: { cpu: "1", memory: 1Gi }
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 3Gi
+
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests: { cpu: 10m, memory: 32Mi }
+      limits: { cpu: 100m, memory: 64Mi }
+
+prometheusOperator:
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+    limits: { cpu: 200m, memory: 128Mi }
+  admissionWebhooks:
+    patch:
+      resources:
+        requests: { cpu: 10m, memory: 32Mi }
+        limits: { cpu: 100m, memory: 64Mi }
+
+kube-state-metrics:
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { cpu: 100m, memory: 96Mi }
+
+prometheus-node-exporter:
+  resources:
+    requests: { cpu: 10m, memory: 24Mi }
+    limits: { cpu: 100m, memory: 48Mi }
+
+grafana:
+  # Local-only login (admin / opspilot-local). Override with --set anywhere else.
+  adminPassword: opspilot-local
+  # Measured: Grafana idles at ~250 Mi and was OOMKilled at a 256 Mi limit on first login.
+  resources:
+    requests: { cpu: 25m, memory: 256Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+  sidecar:
+    # Measured: each sidecar (dashboards, datasources) is OOMKilled at a 96Mi limit.
+    resources:
+      requests: { cpu: 10m, memory: 64Mi }
+      limits: { cpu: 100m, memory: 192Mi }
+    dashboards:
+      enabled: true
+      # ConfigMaps labelled grafana_dashboard=1 in this namespace become dashboards
+      # (deploy/observability/dashboards puts them here).
+  additionalDataSources:
+    - name: Loki
+      uid: loki
+      type: loki
+      access: proxy
+      url: http://loki.observability.svc.cluster.local:3100
