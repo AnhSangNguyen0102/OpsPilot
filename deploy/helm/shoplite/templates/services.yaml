@@ -1,0 +1,103 @@
+{{- range $name, $svc := .Values.services }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "shoplite.labels" (dict "name" $name "root" $) | nindent 4 }}
+spec:
+  replicas: {{ $svc.replicas }}
+  revisionHistoryLimit: {{ $.Values.revisionHistoryLimit }}
+  selector:
+    matchLabels:
+      {{- include "shoplite.selector" (dict "name" $name) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "shoplite.labels" (dict "name" $name "root" $) | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      {{- if $svc.needsDatabase }}
+      # Wait for Postgres so the schema setup at startup does not crash-loop the pod.
+      initContainers:
+        - name: wait-for-postgres
+          image: {{ $.Values.postgres.image }}
+          command: ["sh", "-c", "until pg_isready -h postgres -p 5432 -U {{ $.Values.postgres.user }}; do sleep 1; done"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { cpu: 100m, memory: 32Mi }
+      {{- end }}
+      containers:
+        - name: {{ $name }}
+          image: "{{ $.Values.image.repository }}:{{ $.Values.image.tag }}"
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          command: ["uvicorn", "{{ $svc.module }}", "--host", "0.0.0.0", "--port", "8000"]
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: SHOPLITE_LOG_LEVEL
+              value: {{ $.Values.logLevel | quote }}
+            - name: SHOPLITE_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: shoplite-db
+                  key: database-url
+            - name: SHOPLITE_REDIS_URL
+              value: redis://redis:6379/0
+            - name: SHOPLITE_INVENTORY_URL
+              value: http://inventory:8000
+            - name: SHOPLITE_PAYMENTS_URL
+              value: http://payments:8000
+            - name: SHOPLITE_PAYMENT_PROVIDER_URL
+              value: http://payment-mock:8000
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            {{- toYaml $svc.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "shoplite.labels" (dict "name" $name "root" $) | nindent 4 }}
+spec:
+  selector:
+    {{- include "shoplite.selector" (dict "name" $name) | nindent 4 }}
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+{{- end }}

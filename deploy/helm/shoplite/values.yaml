@@ -1,0 +1,61 @@
+# Resource numbers are sized so ShopLite plus the observability stack (task 1.4) fit the
+# 8 GB Azure VM of week 7. Python services idle at about 60-80 MiB RSS.
+
+image:
+  repository: shoplite
+  tag: dev
+  # The local image is imported into k3d (`k3d image import`), never pulled.
+  pullPolicy: IfNotPresent
+
+logLevel: INFO
+
+# Kept so `kubectl rollout undo` / the executor's rollback_deploy has revisions to go back to.
+revisionHistoryLimit: 5
+
+# One Deployment + Service per entry. The key is the Deployment, Service and `app` label name.
+services:
+  orders:
+    module: shoplite.orders.app:app
+    replicas: 1
+    needsDatabase: true
+    resources:
+      requests: { cpu: 50m, memory: 96Mi }
+      limits: { cpu: 500m, memory: 192Mi }
+  inventory:
+    module: shoplite.inventory.app:app
+    replicas: 1
+    needsDatabase: true
+    resources:
+      requests: { cpu: 50m, memory: 96Mi }
+      limits: { cpu: 500m, memory: 192Mi }
+  payments:
+    module: shoplite.payments.app:app
+    replicas: 1
+    needsDatabase: false
+    resources:
+      requests: { cpu: 50m, memory: 80Mi }
+      limits: { cpu: 500m, memory: 160Mi }
+  payment-mock:
+    module: shoplite.payment_mock.app:app
+    replicas: 1
+    needsDatabase: false
+    resources:
+      requests: { cpu: 25m, memory: 64Mi }
+      limits: { cpu: 250m, memory: 128Mi }
+
+postgres:
+  image: postgres:17-alpine
+  user: shoplite
+  database: shoplite
+  # Local-only throwaway. Any shared environment must override it:
+  #   helm upgrade --install ... --set postgres.password=<secret>
+  password: shoplite-local
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 256Mi }
+
+redis:
+  image: redis:7-alpine
+  resources:
+    requests: { cpu: 25m, memory: 32Mi }
+    limits: { cpu: 250m, memory: 96Mi }

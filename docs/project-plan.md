@@ -21,7 +21,7 @@ _Dự án 1/2 · Người đọc: AnhSangNguyen0102 · Lập: 13/12/2026 · Cậ
 | Tuần | Nội dung | Trạng thái |
 |---|---|---|
 | 0 | Nền tảng, Azure, OIDC, lớp LLM; nghiên cứu R1, R2; ADR 0001 | ✅ 0.1–0.5 xong, đã merge vào `main` |
-| 1 | ShopLite + observability | 🔄 1.1–1.2 xong, tiếp 1.3 |
+| 1 | ShopLite + observability | 🔄 1.1–1.3 xong, tiếp 1.4 |
 | 2–8 | Còn lại | ⬜ |
 
 ### Những điểm đã thay đổi so với kế hoạch ban đầu
@@ -323,7 +323,7 @@ Mỗi dòng là một đơn vị công việc làm trong một buổi (2–4 gi�
 |---|---|---|---|---|---|
 | 1.1 | 3 service FastAPI (`orders`, `payments`, `inventory`) gọi nhau bất đồng bộ qua httpx; đơn hàng lưu Postgres, tồn kho cache Redis | fastapi, httpx, sqlalchemy, redis | `docker compose up` chạy trơn luồng `POST /orders` trả 201 | 4 | ✅ |
 | 1.2 | Middleware đo đạc: `/metrics` (request count, histogram latency, active requests); structlog JSON có `service`, `request_id` | prometheus-client, structlog | `curl /metrics` đủ metric; log JSON hợp lệ, `request_id` xuyên suốt các service | 2 | ✅ |
-| 1.3 | Dockerfile đa tầng; Helm chart ShopLite lên k3d | Dockerfile, Helm, k3d | `kubectl get pods -n shoplite` đều `Running` và qua `readinessProbe` | 3 | ⬜ |
+| 1.3 | Dockerfile đa tầng; Helm chart ShopLite lên k3d | Dockerfile, Helm, k3d | `kubectl get pods -n shoplite` đều `Running` và qua `readinessProbe` | 3 | ✅ |
 | 1.4 | kube-prometheus-stack + loki trên k3d, `values.yaml` giới hạn RAM/CPU chặt; 1 dashboard Grafana golden signals | Helm values, Grafana | Grafana có dữ liệu thật; ghi RAM toàn cụm (`kubectl top nodes`) — phải vừa trần 8 GB của VM tuần 7 | 3 | ⬜ |
 
 ### Tuần 2 — Fault injection, tải nền và cảnh báo (12 giờ)

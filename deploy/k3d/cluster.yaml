@@ -1,0 +1,15 @@
+# Local cluster: k3d cluster create --config deploy/k3d/cluster.yaml
+# One server node, no agents, Traefik disabled (nothing needs ingress; saves RAM).
+# metrics-server stays on: task 1.4 reads `kubectl top nodes`.
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: opspilot
+servers: 1
+agents: 0
+options:
+  k3s:
+    extraArgs:
+      - arg: --disable=traefik
+        nodeFilters:
+          - server:*
