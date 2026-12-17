@@ -9,6 +9,7 @@ from redis.asyncio import Redis
 
 from shoplite.common.config import ShopliteSettings
 from shoplite.common.db import make_engine
+from shoplite.common.observability import instrument
 from shoplite.inventory.cache import CatalogCache, RedisCatalogCache
 from shoplite.inventory.repo import (
     CatalogEntry,
@@ -82,6 +83,7 @@ def create_app(deps: InventoryDeps | None = None) -> FastAPI:
             yield
 
     app = FastAPI(title="ShopLite inventory", lifespan=lifespan)
+    instrument(app, "inventory", ShopliteSettings().LOG_LEVEL)
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:

@@ -14,6 +14,8 @@ class ShopliteSettings(BaseSettings):
     PAYMENTS_URL: str = "http://localhost:8003"
     PAYMENT_PROVIDER_URL: str = "http://localhost:8004"
 
+    LOG_LEVEL: str = "INFO"
+
     # Timeout in seconds for every outgoing HTTP call between services.
     HTTP_TIMEOUT_S: float = 5.0
     # How long product catalog entries (name, price) stay in Redis.
