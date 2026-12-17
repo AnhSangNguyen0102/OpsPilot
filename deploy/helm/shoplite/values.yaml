@@ -12,6 +12,11 @@ logLevel: INFO
 # Kept so `kubectl rollout undo` / the executor's rollback_deploy has revisions to go back to.
 revisionHistoryLimit: 5
 
+# Needs the ServiceMonitor CRD from kube-prometheus-stack (deploy/observability).
+serviceMonitor:
+  enabled: false
+  interval: 15s
+
 # One Deployment + Service per entry. The key is the Deployment, Service and `app` label name.
 services:
   orders:

@@ -93,6 +93,8 @@ metadata:
   name: {{ $name }}
   labels:
     {{- include "shoplite.labels" (dict "name" $name "root" $) | nindent 4 }}
+    # Selected by the ServiceMonitor; Postgres and Redis Services do not carry it.
+    app.kubernetes.io/component: api
 spec:
   selector:
     {{- include "shoplite.selector" (dict "name" $name) | nindent 4 }}
