@@ -24,7 +24,9 @@ class ChargeOut(BaseModel):
 def create_app() -> FastAPI:
     app = FastAPI(title="ShopLite payment provider mock")
     config = ShopliteSettings()
-    instrument(app, "payment-mock", config.LOG_LEVEL, config.FAULTS_ENABLED)
+    instrument(
+        app, "payment-mock", config.LOG_LEVEL, config.FAULTS_ENABLED, config.FAULTS_STATE_FILE
+    )
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:
