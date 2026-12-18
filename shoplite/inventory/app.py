@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from redis.asyncio import Redis
 
 from shoplite.common.config import ShopliteSettings
-from shoplite.common.db import make_engine
+from shoplite.common.db import Database
 from shoplite.common.observability import instrument
 from shoplite.inventory.cache import CatalogCache, RedisCatalogCache
 from shoplite.inventory.repo import (
@@ -72,9 +72,10 @@ def create_app(deps: InventoryDeps | None = None) -> FastAPI:
                 app.state.deps = deps
             else:
                 settings = ShopliteSettings()
-                engine = make_engine(settings.DATABASE_URL)
-                stack.push_async_callback(engine.dispose)
-                repo = PostgresInventoryRepo(engine)
+                db = Database(settings.DATABASE_URL)
+                stack.push_async_callback(db.dispose)
+                app.state.faults.add_listener(db.apply_faults)
+                repo = PostgresInventoryRepo(db)
                 await repo.init_schema()
                 redis = Redis.from_url(settings.REDIS_URL)
                 stack.push_async_callback(redis.aclose)
@@ -83,7 +84,8 @@ def create_app(deps: InventoryDeps | None = None) -> FastAPI:
             yield
 
     app = FastAPI(title="ShopLite inventory", lifespan=lifespan)
-    instrument(app, "inventory", ShopliteSettings().LOG_LEVEL)
+    config = ShopliteSettings()
+    instrument(app, "inventory", config.LOG_LEVEL, config.FAULTS_ENABLED)
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:
