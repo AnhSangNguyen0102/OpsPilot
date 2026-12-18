@@ -20,6 +20,8 @@ class ShopliteSettings(BaseSettings):
 
     # Timeout in seconds for every outgoing HTTP call between services.
     HTTP_TIMEOUT_S: float = 5.0
+    # Timeout in seconds for each Redis command; past it the cache is skipped, not fatal.
+    REDIS_TIMEOUT_S: float = 2.0
     # How long product catalog entries (name, price) stay in Redis.
     CATALOG_CACHE_TTL_S: int = 300
 

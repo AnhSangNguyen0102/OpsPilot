@@ -13,6 +13,7 @@ from fastapi.responses import PlainTextResponse
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
 from structlog.typing import EventDict, Processor, WrappedLogger
 
+from shoplite.common.dependencies import TrackedTransport
 from shoplite.common.faults import ADMIN_PREFIX, install_faults
 
 REQUEST_ID_HEADER = "X-Request-ID"
@@ -104,10 +105,16 @@ async def propagate_request_id(request: httpx.Request) -> None:
         request.headers[REQUEST_ID_HEADER] = request_id
 
 
-def make_client(base_url: str, timeout_s: float) -> httpx.AsyncClient:
-    """HTTP client for calls between services; it carries the request id along."""
+def make_client(base_url: str, timeout_s: float, service: str, target: str) -> httpx.AsyncClient:
+    """HTTP client for calls from `service` to `target`.
+
+    It carries the request id along and records each call in the dependency metrics.
+    """
     return httpx.AsyncClient(
-        base_url=base_url, timeout=timeout_s, event_hooks={"request": [propagate_request_id]}
+        base_url=base_url,
+        timeout=timeout_s,
+        event_hooks={"request": [propagate_request_id]},
+        transport=TrackedTransport(service, target, httpx.AsyncHTTPTransport()),
     )
 
 

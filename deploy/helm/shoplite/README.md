@@ -64,3 +64,34 @@ The config lives in process memory: a pod restart clears it. Measured with docke
 `http_requests_total`; `db_pool_size` 2 + `db_hold_ms` 3000 under 15 concurrent orders gave
 `QueuePool limit of size 2 overflow 0 reached`; `leak_kib_per_request` 5120 took inventory
 from 90 to 190 MiB RSS in 20 requests and back to 90 MiB on `DELETE`.
+
+## Dependency faults with Toxiproxy (task 2.2)
+
+With `toxiproxy.enabled: true` (the default) the services reach Postgres, Redis and
+`payment-mock` through Toxiproxy; docker compose does the same. Proxies (names and ports in
+`deploy/toxiproxy/toxiproxy.json`, mirrored in `_helpers.tpl`):
+
+| Proxy | Listens on | Upstream | Used by |
+|---|---|---|---|
+| `postgres` | `toxiproxy:15432` | `postgres:5432` | `orders`, `inventory` |
+| `redis` | `toxiproxy:16379` | `redis:6379` | `inventory` (catalog cache) |
+| `payment_provider` | `toxiproxy:18000` | `payment-mock:8000` | `payments` |
+
+Add or remove 1000 ms on Redis (`faults/toxiproxy.py` wraps the same API for the CLI of task 2.4):
+
+```powershell
+kubectl port-forward -n shoplite svc/toxiproxy 8474:8474
+Invoke-RestMethod -Method Post -Uri http://localhost:8474/proxies/redis/toxics -ContentType 'application/json' -Body '{"name":"redis_latency","type":"latency","attributes":{"latency":1000}}'
+Invoke-RestMethod -Method Post -Uri http://localhost:8474/reset
+```
+
+Every service also exports dependency metrics, the data behind `get_dependency_metrics`:
+`dependency_requests_total{service,target,outcome}` (`ok`, `error`, `timeout`,
+`pool_timeout`) and `dependency_request_duration_seconds{service,target}` (time to get a
+pooled connection included). A failing or slow Redis is logged (`cache read failed`) and
+skipped: requests fall back to Postgres instead of failing (Redis timeout 2 s).
+
+Measured on k3d (2026-12-18), 30 orders at 5 concurrent: order p95 205 ms → 1079 ms with
++1000 ms on Redis (inventory → Redis mean 1202 ms), 105 ms after reset. A Redis `timeout`
+toxic kept orders at 201 with p95 4.1 s (two 2 s timeouts per request); +2000 ms on the
+payment provider gave p95 2.1 s.

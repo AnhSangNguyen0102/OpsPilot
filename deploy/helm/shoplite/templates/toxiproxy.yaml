@@ -1,0 +1,84 @@
+{{- if .Values.toxiproxy.enabled }}
+{{- /*
+Toxiproxy between the services and their datastores / payment provider. The proxy list is
+in _helpers.tpl ("shoplite.toxiproxyConfig"), a copy of deploy/toxiproxy/toxiproxy.json that
+docker compose uses: Helm cannot read files outside the chart.
+*/}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: toxiproxy
+  labels:
+    {{- include "shoplite.labels" (dict "name" "toxiproxy" "root" $) | nindent 4 }}
+data:
+  toxiproxy.json: |
+    {{- include "shoplite.toxiproxyConfig" . | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: toxiproxy
+  labels:
+    {{- include "shoplite.labels" (dict "name" "toxiproxy" "root" $) | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "shoplite.selector" (dict "name" "toxiproxy") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "shoplite.labels" (dict "name" "toxiproxy" "root" $) | nindent 8 }}
+      annotations:
+        checksum/config: {{ include "shoplite.toxiproxyConfig" . | sha256sum | trunc 16 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: toxiproxy
+          image: {{ .Values.toxiproxy.image }}
+          args: ["-host", "0.0.0.0", "-config", "/config/toxiproxy.json"]
+          ports:
+            - { name: api, containerPort: 8474 }
+            - { name: redis, containerPort: 16379 }
+            - { name: postgres, containerPort: 15432 }
+            - { name: payment, containerPort: 18000 }
+          readinessProbe:
+            httpGet: { path: /version, port: api }
+            periodSeconds: 5
+          resources:
+            {{- toYaml .Values.toxiproxy.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: toxiproxy
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: toxiproxy
+  labels:
+    {{- include "shoplite.labels" (dict "name" "toxiproxy" "root" $) | nindent 4 }}
+spec:
+  selector:
+    {{- include "shoplite.selector" (dict "name" "toxiproxy") | nindent 4 }}
+  ports:
+    - { name: api, port: 8474, targetPort: api }
+    - { name: redis, port: 16379, targetPort: redis }
+    - { name: postgres, port: 15432, targetPort: postgres }
+    - { name: payment, port: 18000, targetPort: payment }
+{{- end }}
