@@ -1,0 +1,57 @@
+{
+  "version": "4",
+  "groupKey": "{}/{opspilot=\"true\"}:{alertname=\"ShopLiteRolloutStuck\", service=\"orders\"}",
+  "truncatedAlerts": 0,
+  "status": "firing",
+  "receiver": "opspilot",
+  "groupLabels": {
+    "alertname": "ShopLiteRolloutStuck",
+    "service": "orders"
+  },
+  "commonLabels": {
+    "alertname": "ShopLiteRolloutStuck",
+    "container": "kube-state-metrics",
+    "deployment": "orders",
+    "endpoint": "http",
+    "instance": "10.42.0.41:8080",
+    "job": "kube-state-metrics",
+    "namespace": "shoplite",
+    "opspilot": "true",
+    "pod": "kps-kube-state-metrics-6dcfbf4d6f-gzgng",
+    "prometheus": "observability/kps-kube-prometheus-stack-prometheus",
+    "service": "orders",
+    "severity": "warning"
+  },
+  "commonAnnotations": {
+    "description": "Deployment orders keeps more pods than desired (new pods not ready) or fewer available than desired.",
+    "summary": "orders: rollout has not finished for 3 minutes"
+  },
+  "externalURL": "http://kps-kube-prometheus-stack-alertmanager.observability:9093",
+  "alerts": [
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "ShopLiteRolloutStuck",
+        "container": "kube-state-metrics",
+        "deployment": "orders",
+        "endpoint": "http",
+        "instance": "10.42.0.41:8080",
+        "job": "kube-state-metrics",
+        "namespace": "shoplite",
+        "opspilot": "true",
+        "pod": "kps-kube-state-metrics-6dcfbf4d6f-gzgng",
+        "prometheus": "observability/kps-kube-prometheus-stack-prometheus",
+        "service": "orders",
+        "severity": "warning"
+      },
+      "annotations": {
+        "description": "Deployment orders keeps more pods than desired (new pods not ready) or fewer available than desired.",
+        "summary": "orders: rollout has not finished for 3 minutes"
+      },
+      "startsAt": "2026-12-18T15:41:55.293000Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://kps-kube-prometheus-stack-prometheus.observability:9090/graph?g0.expr=label_replace%28kube_deployment_status_replicas%7Bnamespace%3D%22shoplite%22%7D+%3E+kube_deployment_spec_replicas%7Bnamespace%3D%22shoplite%22%7D+or+kube_deployment_status_replicas_available%7Bnamespace%3D%22shoplite%22%7D+%3C+kube_deployment_spec_replicas%7Bnamespace%3D%22shoplite%22%7D%2C+%22service%22%2C+%22%241%22%2C+%22deployment%22%2C+%22%28.%2B%29%22%29&g0.tab=1",
+      "fingerprint": "80b31587f1258a73"
+    }
+  ]
+}

@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -13,6 +15,9 @@ class Settings(BaseSettings):
     LLM_MODEL: str = "gemini-3.8-flash"
     LLM_DB_PATH: str = ".opspilot/llm.sqlite3"
     LLM_CACHE_ENABLED: bool = True
+
+    # When set, every Alertmanager webhook payload is also written here (task 2.5 samples).
+    ALERT_CAPTURE_DIR: Path | None = None
 
     model_config = SettingsConfigDict(
         env_file=".env",

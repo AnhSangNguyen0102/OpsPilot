@@ -38,6 +38,30 @@ prometheus:
               storage: 3Gi
 
 alertmanager:
+  # Alerts labelled opspilot="true" (deploy/prometheus-rules) go to the OpsPilot webhook;
+  # everything else, the chart's default rules included, goes nowhere.
+  config:
+    global:
+      resolve_timeout: 5m
+    route:
+      receiver: "null"
+      group_by: [alertname, service]
+      # Short waits so a webhook arrives 1-2 minutes after a fault (task 2.5).
+      group_wait: 15s
+      group_interval: 1m
+      repeat_interval: 4h
+      routes:
+        - receiver: opspilot
+          matchers: ['opspilot="true"']
+    receivers:
+      - name: "null"
+      - name: opspilot
+        webhook_configs:
+          # Local dev: OpsPilot runs on the host (uvicorn on port 8080), which k3d pods reach
+          # as host.k3d.internal. Week 7 points this at the in-cluster service.
+          - url: http://host.k3d.internal:8080/api/v1/alerts/webhook
+            send_resolved: true
+            max_alerts: 20
   alertmanagerSpec:
     resources:
       requests: { cpu: 10m, memory: 32Mi }

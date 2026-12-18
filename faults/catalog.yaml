@@ -7,7 +7,8 @@
 #   k8s:   a change to a Deployment, recorded as a new revision (faults/k8s.py, task 2.3)
 #
 # category and expected_action are the ground truth the eval labels (task 5.x) start from.
-# The false_alarm scenarios need traffic, not a fault: see loadtest/ (task 2.6).
+#   load:  extra Locust users for a while, as a Job in the loadtest namespace (task 2.6);
+#          needs the background load: kubectl apply -k loadtest
 
 scenarios:
   # --- 1. app_bug ---------------------------------------------------------------
@@ -114,3 +115,10 @@ scenarios:
     description: inventory pool shrinks to 2 connections, each held 2 s
     expected_action: restart_pods
     app: { service: inventory, config: { db_pool_size: 2, db_hold_ms: 2000 } }
+
+  # --- 6. false_alarm --------------------------------------------------------------
+  - name: load_spike
+    category: false_alarm
+    description: 5x traffic for 2 minutes (+24 Locust users on top of 6); nothing is broken
+    expected_action: no_action_monitor
+    load: { users: 24, duration_s: 120 }

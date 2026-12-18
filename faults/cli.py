@@ -55,6 +55,10 @@ class Injector:
                 toxic.proxy, f"{toxic.proxy}_{toxic.type}", toxic.type, toxic.attributes
             )
             return f"toxiproxy {toxic.proxy}: {toxic.type} {toxic.attributes}"
+        if scenario.load is not None:
+            load = scenario.load
+            job = self._k8s.start_load(load.users, load.duration_s)
+            return f"job {job}: +{load.users} Locust users for {load.duration_s} s"
         assert scenario.k8s is not None
         fault = scenario.k8s
         if fault.action == "image":
@@ -78,6 +82,9 @@ class Injector:
     def reset(self, wait: bool) -> list[str]:
         """Undo every fault: Deployments first (a service at 0 replicas cannot be reached)."""
         done = []
+        stopped = self._k8s.stop_load()
+        if stopped:
+            done.append(f"load spikes stopped: {stopped}")
         changed = self._k8s.reset()
         done.append(
             f"deployments restored: {', '.join(changed)}" if changed else "deployments: clean"

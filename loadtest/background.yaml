@@ -1,0 +1,59 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: loadtest
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: locust-background
+  labels:
+    app: locust-background
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: locust-background
+  template:
+    metadata:
+      labels:
+        app: locust-background
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: locust
+          image: locustio/locust:2.48.0
+          # 6 users ≈ 6 RPS; no --run-time, so it runs until the Deployment is deleted.
+          args:
+            - -f
+            - /mnt/locust/locustfile.py
+            - --host
+            - http://orders.shoplite:8000
+            - --headless
+            - --users
+            - "6"
+            - --spawn-rate
+            - "2"
+            - --only-summary
+          env:
+            - name: INVENTORY_URL
+              value: http://inventory.shoplite:8000
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 192Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: locustfile
+              mountPath: /mnt/locust
+      volumes:
+        - name: locustfile
+          configMap:
+            name: locustfile

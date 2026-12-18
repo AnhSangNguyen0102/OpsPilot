@@ -1,0 +1,43 @@
+{
+  "version": "4",
+  "groupKey": "{}/{opspilot=\"true\"}:{alertname=\"ShopLiteHighLatencyP95\", service=\"orders\"}",
+  "truncatedAlerts": 0,
+  "status": "firing",
+  "receiver": "opspilot",
+  "groupLabels": {
+    "alertname": "ShopLiteHighLatencyP95",
+    "service": "orders"
+  },
+  "commonLabels": {
+    "alertname": "ShopLiteHighLatencyP95",
+    "opspilot": "true",
+    "prometheus": "observability/kps-kube-prometheus-stack-prometheus",
+    "service": "orders",
+    "severity": "warning"
+  },
+  "commonAnnotations": {
+    "description": "p95 latency of orders over the last 2 minutes is above 800 ms.",
+    "summary": "orders: p95 latency 2.399s"
+  },
+  "externalURL": "http://kps-kube-prometheus-stack-alertmanager.observability:9093",
+  "alerts": [
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "ShopLiteHighLatencyP95",
+        "opspilot": "true",
+        "prometheus": "observability/kps-kube-prometheus-stack-prometheus",
+        "service": "orders",
+        "severity": "warning"
+      },
+      "annotations": {
+        "description": "p95 latency of orders over the last 2 minutes is above 800 ms.",
+        "summary": "orders: p95 latency 2.399s"
+      },
+      "startsAt": "2026-12-18T15:34:23.951000Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://kps-kube-prometheus-stack-prometheus.observability:9090/graph?g0.expr=histogram_quantile%280.95%2C+sum+by+%28le%2C+service%29+%28rate%28http_request_duration_seconds_bucket%5B2m%5D%29%29%29+%3E+0.8+and+sum+by+%28service%29+%28rate%28http_requests_total%5B2m%5D%29%29+%3E+0.1&g0.tab=1",
+      "fingerprint": "4858e27de3297306"
+    }
+  ]
+}

@@ -22,7 +22,7 @@ _Dự án 1/2 · Người đọc: AnhSangNguyen0102 · Lập: 13/12/2026 · Cậ
 |---|---|---|
 | 0 | Nền tảng, Azure, OIDC, lớp LLM; nghiên cứu R1, R2; ADR 0001 | ✅ 0.1–0.5 xong, đã merge vào `main` |
 | 1 | ShopLite + observability | ✅ 1.1–1.4 xong; cụm đo được 3,2 GiB RAM (xem `deploy/observability/README.md`) |
-| 2 | Fault injection, tải nền, cảnh báo | 🔄 2.1–2.4 xong (`faults/README.md`) |
+| 2 | Fault injection, tải nền, cảnh báo | ✅ 2.1–2.6 xong (`faults/README.md`, `loadtest/README.md`, mục Alerts trong `deploy/observability/README.md`) |
 | 3–8 | Còn lại | ⬜ |
 
 ### Những điểm đã thay đổi so với kế hoạch ban đầu
@@ -39,6 +39,8 @@ Các thay đổi dưới đây đến từ kết quả thực tế của tuần 
 | Secret scan | gitleaks trong pre-commit | Gitleaks chạy trong CI (job `secrets-scan`); pre-commit gồm ruff, ruff-format, mypy | — |
 | Metric phụ thuộc | `get_dependency_metrics` đọc độ trễ/lỗi gọi ra ngoài, chưa có task tạo metric | Thêm ở task 2.2: `dependency_requests_total{service,target,outcome}` và `dependency_request_duration_seconds{service,target}` cho Postgres, Redis, HTTP; `outcome="pool_timeout"` thay cho `pool_exhausted_count`. Redis lỗi/chậm thì bỏ qua cache, không làm hỏng request | Task 3.x viết PromQL của `get_dependency_metrics` trên hai metric này |
 | Kịch bản K8s & CLI | Sai `DB_HOST`; memory limit 64 MiB; CLI chạy cạnh cụm | Sai `SHOPLITE_INVENTORY_URL` của `orders` (sai `DB_HOST` chỉ làm pod mới crash-loop, pod cũ vẫn phục vụ nên không có triệu chứng); limit 48 MiB (64 MiB chưa chắc OOM lúc khởi động). CLI gọi `/admin/faults` và Toxiproxy qua service proxy của API server, không cần port-forward; `reset` đọc manifest từ Secret của Helm release. Cấu hình lỗi `app` được lưu trong emptyDir `/tmp` để OOMKill không tự chữa rò bộ nhớ | `get_k8s_events` phải đọc cả `lastState` của container vì kubelet không ghi OOMKilled thành Warning event |
+| Cảnh báo & webhook (2.5) | 3 rule; "endpoint nhận thử" | Thêm rule thứ 4 `ShopLiteRolloutStuck`: release lỗi (sai tag, limit thấp) với 1 replica giữ pod cũ nên golden signals không đổi. Endpoint nhận là `opspilot/api/alerts.py` (Pydantic, trả 202, ghi payload ra `ALERT_CAPTURE_DIR`); OpsPilot chạy trên host, k3d gọi qua `host.k3d.internal:8080`. Payload mẫu ở `tests/fixtures/alertmanager/` | Tuần 3 thêm dedupe + hàng đợi vào endpoint này; tuần 7 đổi URL webhook sang service trong cụm |
+| Tải nền & ca nhiễu (2.6) | `locust --tags spike` | Locust chạy trong cụm (namespace `loadtest`, `kubectl apply -k loadtest`); spike là kịch bản `load_spike` của CLI `faults` (Job +24 user trong 2 phút). Spike ×5 không vượt ngưỡng p95 800 ms (đỉnh 643 ms) nên không tạo cảnh báo | Câu hỏi mở cho tuần 5: ca `false_alarm` cần một cảnh báo để điều tra — tăng spike, hạ ngưỡng riêng, hay dựng payload cảnh báo khi record |
 | Mẫu báo cáo sự cố | `docs/research/` | [`docs/templates/incident-report.md`](templates/incident-report.md) | Task 4.2 chuyển mẫu này thành schema Pydantic |
 
 ### Việc tồn đọng từ tuần 0
@@ -337,8 +339,8 @@ Mỗi dòng là một đơn vị công việc làm trong một buổi (2–4 gi�
 | 2.2 | Toxiproxy chen giữa service ↔ Redis, PostgreSQL, payment mock | Toxiproxy, httpx | Thêm/xóa 1000 ms tới Redis bằng 1 lệnh; p95 tăng tương ứng | 2 | ✅ |
 | 2.3 | Kịch bản K8s: image sai tag, sai env, memory limit thấp gây OOM, `replicas=0` | kubernetes client | Mỗi kịch bản có lệnh reset đưa Deployment về trạng thái sạch | 2 | ✅ |
 | 2.4 | CLI `faults` (typer) đọc `faults/catalog.yaml`: `list`, `inject <name>`, `reset` | typer, YAML | `faults inject redis_latency` / `faults reset` ổn định, thông báo rõ | 2 | ✅ |
-| 2.5 | Alert rules (error rate > 5%, p95 > 800 ms, pod restart > 2 trong 5 phút; có `for:` chống báo giả) + Alertmanager webhook tới endpoint nhận thử | Prometheus rules YAML | Tiêm lỗi → webhook JSON đến trong 1–2 phút; lưu payload mẫu | 2 | ⬜ |
-| 2.6 | `loadtest/locustfile.py`: tải nền 5–10 RPS + spike ×5 cho ca nhiễu | locust | Locust chạy ổn định 15 phút không làm sập cụm k3d | 1 | ⬜ |
+| 2.5 | Alert rules (error rate > 5%, p95 > 800 ms, pod restart > 2 trong 5 phút; có `for:` chống báo giả) + Alertmanager webhook tới endpoint nhận thử | Prometheus rules YAML | Tiêm lỗi → webhook JSON đến trong 1–2 phút; lưu payload mẫu | 2 | ✅ |
+| 2.6 | `loadtest/locustfile.py`: tải nền 5–10 RPS + spike ×5 cho ca nhiễu | locust | Locust chạy ổn định 15 phút không làm sập cụm k3d | 1 | ✅ |
 
 ### Tuần 3 — Khung OpsPilot và 7 công cụ chỉ đọc (11 giờ)
 
