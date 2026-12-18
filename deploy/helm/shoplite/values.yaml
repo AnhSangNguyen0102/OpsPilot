@@ -9,6 +9,11 @@ image:
 
 logLevel: INFO
 
+# Mounts the unauthenticated /admin/faults endpoint on every service (task 2.1). Reachable
+# only inside the cluster: the Services are ClusterIP and there is no ingress.
+faults:
+  enabled: true
+
 # Kept so `kubectl rollout undo` / the executor's rollback_deploy has revisions to go back to.
 revisionHistoryLimit: 5
 

@@ -50,6 +50,8 @@ spec:
           env:
             - name: SHOPLITE_LOG_LEVEL
               value: {{ $.Values.logLevel | quote }}
+            - name: SHOPLITE_FAULTS_ENABLED
+              value: {{ $.Values.faults.enabled | quote }}
             - name: SHOPLITE_DATABASE_URL
               valueFrom:
                 secretKeyRef:

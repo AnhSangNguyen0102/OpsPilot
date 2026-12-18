@@ -11,7 +11,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 from shoplite.common.config import ShopliteSettings
-from shoplite.common.db import make_engine
+from shoplite.common.db import Database
 from shoplite.common.observability import instrument, make_client
 from shoplite.orders.repo import OrderRecord, OrderRepo, PostgresOrderRepo
 
@@ -87,9 +87,10 @@ def create_app(deps: OrdersDeps | None = None) -> FastAPI:
                 app.state.deps = deps
             else:
                 settings = ShopliteSettings()
-                engine = make_engine(settings.DATABASE_URL)
-                stack.push_async_callback(engine.dispose)
-                repo = PostgresOrderRepo(engine)
+                db = Database(settings.DATABASE_URL)
+                stack.push_async_callback(db.dispose)
+                app.state.faults.add_listener(db.apply_faults)
+                repo = PostgresOrderRepo(db)
                 await repo.init_schema()
                 inventory = await stack.enter_async_context(
                     make_client(settings.INVENTORY_URL, settings.HTTP_TIMEOUT_S)
@@ -101,7 +102,8 @@ def create_app(deps: OrdersDeps | None = None) -> FastAPI:
             yield
 
     app = FastAPI(title="ShopLite orders", lifespan=lifespan)
-    instrument(app, "orders", ShopliteSettings().LOG_LEVEL)
+    config = ShopliteSettings()
+    instrument(app, "orders", config.LOG_LEVEL, config.FAULTS_ENABLED)
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:

@@ -9,13 +9,22 @@ from collections.abc import Awaitable, Callable
 import httpx
 import structlog
 from fastapi import FastAPI, Request, Response
+from fastapi.responses import PlainTextResponse
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
 from structlog.typing import EventDict, Processor, WrappedLogger
 
+from shoplite.common.faults import ADMIN_PREFIX, install_faults
+
 REQUEST_ID_HEADER = "X-Request-ID"
 
-# Probes and scrapes are not user traffic; counting them would skew RPS and latency.
+# Probes, scrapes and admin calls are not user traffic; counting them would skew RPS and
+# latency. Faults are not applied to them either.
 UNOBSERVED_PATHS = frozenset({"/metrics", "/healthz"})
+
+
+def is_unobserved(path: str) -> bool:
+    return path in UNOBSERVED_PATHS or path.startswith(ADMIN_PREFIX)
+
 
 # Module level because prometheus_client registers each metric once per process.
 # Names match the PromQL templates of get_service_golden_signals (plan section 3.5).
@@ -110,9 +119,16 @@ def _route_template(request: Request) -> str:
     return path if isinstance(path, str) else "unmatched"
 
 
-def instrument(app: FastAPI, service: str, log_level: str = "INFO") -> None:
-    """Add /metrics, JSON logs and the request-id / metrics middleware to a service."""
+def instrument(
+    app: FastAPI, service: str, log_level: str = "INFO", faults_enabled: bool = False
+) -> None:
+    """Add /metrics, JSON logs, the request-id / metrics middleware and fault injection.
+
+    Call before declaring the service's routes (see `install_faults`). The fault controller
+    always exists on `app.state.faults`; `/admin/faults` is mounted only if `faults_enabled`.
+    """
     configure_logging(service, log_level)
+    install_faults(app, is_unobserved, mount_admin=faults_enabled)
 
     @app.get("/metrics", include_in_schema=False)
     async def metrics() -> Response:
@@ -122,7 +138,7 @@ def instrument(app: FastAPI, service: str, log_level: str = "INFO") -> None:
     async def observe(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        if request.url.path in UNOBSERVED_PATHS:
+        if is_unobserved(request.url.path):
             return await call_next(request)
 
         request_id = request.headers.get(REQUEST_ID_HEADER) or uuid.uuid4().hex
@@ -132,28 +148,29 @@ def instrument(app: FastAPI, service: str, log_level: str = "INFO") -> None:
         in_progress = IN_PROGRESS.labels(service, method)
         in_progress.inc()
         start = time.perf_counter()
-        status = 500
         try:
             response = await call_next(request)
-            status = response.status_code
-            response.headers[REQUEST_ID_HEADER] = request_id
-            return response
         except Exception:
+            # Answer here instead of re-raising: uvicorn would log the traceback a second
+            # time and drop the keep-alive connection.
             log.exception("unhandled exception")
-            raise
+            response = PlainTextResponse("Internal Server Error", status_code=500)
         finally:
-            elapsed = time.perf_counter() - start
             in_progress.dec()
-            route = _route_template(request)
-            REQUESTS.labels(service, method, route, str(status)).inc()
-            LATENCY.labels(service, method, route).observe(elapsed)
-            level = logging.ERROR if status >= 500 else logging.INFO
-            log.log(
-                level,
-                "request",
-                method=method,
-                route=route,
-                status=status,
-                duration_ms=round(elapsed * 1000, 1),
-            )
-            structlog.contextvars.clear_contextvars()
+        elapsed = time.perf_counter() - start
+        status = response.status_code
+        response.headers[REQUEST_ID_HEADER] = request_id
+        route = _route_template(request)
+        REQUESTS.labels(service, method, route, str(status)).inc()
+        LATENCY.labels(service, method, route).observe(elapsed)
+        level = logging.ERROR if status >= 500 else logging.INFO
+        log.log(
+            level,
+            "request",
+            method=method,
+            route=route,
+            status=status,
+            duration_ms=round(elapsed * 1000, 1),
+        )
+        structlog.contextvars.clear_contextvars()
+        return response

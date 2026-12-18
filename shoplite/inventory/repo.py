@@ -3,8 +3,9 @@ from typing import Protocol
 
 from sqlalchemy import String, select, update
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+from shoplite.common.db import Database
 
 
 @dataclass(frozen=True)
@@ -58,25 +59,25 @@ SEED_PRODUCTS: list[dict[str, str | int]] = [
 
 
 class PostgresInventoryRepo:
-    def __init__(self, engine: AsyncEngine) -> None:
-        self._engine = engine
+    def __init__(self, db: Database) -> None:
+        self._db = db
 
     async def init_schema(self) -> None:
         """Create the products table and seed it; safe to run on every start."""
-        async with self._engine.begin() as conn:
+        async with self._db.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
             await conn.execute(insert(Product).values(SEED_PRODUCTS).on_conflict_do_nothing())
 
     async def get_catalog_entry(self, sku: str) -> CatalogEntry | None:
         stmt = select(Product.sku, Product.name, Product.price_cents).where(Product.sku == sku)
-        async with self._engine.connect() as conn:
+        async with self._db.connect() as conn:
             row = (await conn.execute(stmt)).one_or_none()
         if row is None:
             return None
         return CatalogEntry(sku=row.sku, name=row.name, price_cents=row.price_cents)
 
     async def get_stock(self, sku: str) -> int | None:
-        async with self._engine.connect() as conn:
+        async with self._db.connect() as conn:
             stock = await conn.scalar(select(Product.stock).where(Product.sku == sku))
         return stock
 
@@ -88,12 +89,12 @@ class PostgresInventoryRepo:
             .values(stock=Product.stock - quantity)
             .returning(Product.sku)
         )
-        async with self._engine.begin() as conn:
+        async with self._db.begin() as conn:
             updated = (await conn.execute(stmt)).one_or_none()
         if updated is None:
             raise InsufficientStockError(sku)
 
     async def release(self, sku: str, quantity: int) -> None:
         stmt = update(Product).where(Product.sku == sku).values(stock=Product.stock + quantity)
-        async with self._engine.begin() as conn:
+        async with self._db.begin() as conn:
             await conn.execute(stmt)
