@@ -54,6 +54,9 @@ spec:
               value: {{ $.Values.logLevel | quote }}
             - name: SHOPLITE_FAULTS_ENABLED
               value: {{ $.Values.faults.enabled | quote }}
+            # On the /tmp emptyDir: kept across container restarts, gone with the pod.
+            - name: SHOPLITE_FAULTS_STATE_FILE
+              value: /tmp/shoplite-faults.json
             - name: SHOPLITE_DATABASE_URL
               valueFrom:
                 secretKeyRef:

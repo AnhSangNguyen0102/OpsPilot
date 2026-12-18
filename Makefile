@@ -12,7 +12,7 @@ format:
 	uv run ruff check --fix .
 
 typecheck:
-	uv run mypy opspilot
+	uv run mypy opspilot faults
 
 test:
 	uv run pytest

@@ -12,6 +12,7 @@ only when SHOPLITE_FAULTS_ENABLED is true; without it the controller stays healt
 import asyncio
 import random
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 
 import structlog
 from fastapi import APIRouter, Depends, FastAPI, Request, Response, status
@@ -46,13 +47,21 @@ Listener = Callable[[FaultConfig], Awaitable[None]]
 
 
 class FaultController:
-    """Holds the current fault config and the memory leaked under it."""
+    """Holds the current fault config and the memory leaked under it.
 
-    def __init__(self, rng: random.Random | None = None) -> None:
+    With `state_file` the config is saved on every change and loaded at start. Pointed at
+    the pod's emptyDir, it survives a container restart (an OOMKill does not cure a leak)
+    but not a new pod, which is what restart_pods and rollback_deploy create.
+    """
+
+    def __init__(self, rng: random.Random | None = None, state_file: Path | None = None) -> None:
         self.config = FaultConfig()
         self._leaked: list[bytes] = []
         self._listeners: list[Listener] = []
         self._rng = rng or random.Random()
+        self._state_file = state_file
+        if state_file is not None and state_file.exists():
+            self.config = FaultConfig.model_validate_json(state_file.read_text())
 
     def add_listener(self, listener: Listener) -> None:
         """Call `listener` with every new config (the DB layer uses it to resize its pool)."""
@@ -67,9 +76,12 @@ class FaultController:
         if config.leak_kib_per_request == 0:
             # Dropping the references hands the memory back: chunks this large are mmapped.
             self._leaked.clear()
+        if self._state_file is not None:
+            self._state_file.write_text(config.model_dump_json())
         for listener in self._listeners:
             await listener(config)
-        log.info("fault config changed", healthy=config.is_healthy())
+        # Debug, not info: an investigator reading the logs must find symptoms, not this.
+        log.debug("fault config changed", healthy=config.is_healthy())
 
     async def before_request(self) -> None:
         """Run the configured faults for one user request. May raise."""
@@ -88,7 +100,12 @@ def _apply_discount(total_cents: int, items: int) -> int:
     return total_cents // items
 
 
-def install_faults(app: FastAPI, skip: Callable[[str], bool], mount_admin: bool) -> FaultController:
+def install_faults(
+    app: FastAPI,
+    skip: Callable[[str], bool],
+    mount_admin: bool,
+    state_file: Path | None = None,
+) -> FaultController:
     """Add fault injection and `/admin/faults` to `app`; store the controller on state.
 
     Faults run as an app-wide dependency rather than a middleware: by the time a dependency
@@ -96,7 +113,7 @@ def install_faults(app: FastAPI, skip: Callable[[str], bool], mount_admin: bool)
     instead of "unmatched". FastAPI copies app-wide dependencies into each route when the
     route is declared, so call this before declaring any route.
     """
-    controller = FaultController()
+    controller = FaultController(state_file=state_file)
     app.state.faults = controller
 
     async def inject(request: Request) -> None:
