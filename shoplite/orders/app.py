@@ -90,6 +90,7 @@ def create_app(deps: OrdersDeps | None = None) -> FastAPI:
                 db = Database(settings.DATABASE_URL, "orders")
                 stack.push_async_callback(db.dispose)
                 app.state.faults.add_listener(db.apply_faults)
+                await db.apply_faults(app.state.faults.config)
                 repo = PostgresOrderRepo(db)
                 await repo.init_schema()
                 inventory = await stack.enter_async_context(
@@ -107,7 +108,7 @@ def create_app(deps: OrdersDeps | None = None) -> FastAPI:
 
     app = FastAPI(title="ShopLite orders", lifespan=lifespan)
     config = ShopliteSettings()
-    instrument(app, "orders", config.LOG_LEVEL, config.FAULTS_ENABLED)
+    instrument(app, "orders", config.LOG_LEVEL, config.FAULTS_ENABLED, config.FAULTS_STATE_FILE)
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:

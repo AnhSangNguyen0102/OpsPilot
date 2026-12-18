@@ -1,6 +1,7 @@
 import asyncio
 import random
 import time
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
@@ -155,3 +156,15 @@ def test_listeners_receive_every_new_config() -> None:
     asyncio.run(controller.apply(FaultConfig()))
 
     assert [c.db_pool_size for c in seen] == [2, None]
+
+
+def test_state_file_keeps_the_config_across_a_restart(tmp_path: Path) -> None:
+    state = tmp_path / "faults.json"
+    first = FaultController(state_file=state)
+    asyncio.run(first.apply(FaultConfig(leak_kib_per_request=5120)))
+
+    restarted = FaultController(state_file=state)
+    assert restarted.config.leak_kib_per_request == 5120
+
+    asyncio.run(restarted.apply(FaultConfig()))
+    assert FaultController(state_file=state).config.is_healthy()

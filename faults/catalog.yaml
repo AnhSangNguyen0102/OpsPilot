@@ -1,0 +1,116 @@
+# Fault scenarios for ShopLite (plan section 4). One entry = one way to break the system.
+# `faults list` shows them, `faults inject <name>` applies one, `faults reset` undoes all.
+#
+# Each scenario has exactly one mechanism:
+#   app:   PUT /admin/faults on a service (shoplite/common/faults.py, task 2.1)
+#   toxic: a Toxiproxy toxic on a proxy (deploy/toxiproxy/toxiproxy.json, task 2.2)
+#   k8s:   a change to a Deployment, recorded as a new revision (faults/k8s.py, task 2.3)
+#
+# category and expected_action are the ground truth the eval labels (task 5.x) start from.
+# The false_alarm scenarios need traffic, not a fault: see loadtest/ (task 2.6).
+
+scenarios:
+  # --- 1. app_bug ---------------------------------------------------------------
+  - name: orders_errors_15
+    category: app_bug
+    description: 15% of orders requests fail with HTTP 500 and a ZeroDivisionError
+    expected_action: rollback_deploy
+    app: { service: orders, config: { error_rate: 0.15 } }
+
+  - name: orders_errors_50
+    category: app_bug
+    description: half of orders requests fail with HTTP 500
+    expected_action: rollback_deploy
+    app: { service: orders, config: { error_rate: 0.5 } }
+
+  - name: payments_errors_15
+    category: app_bug
+    description: 15% of payments requests fail with HTTP 500; orders answers 502
+    expected_action: rollback_deploy
+    app: { service: payments, config: { error_rate: 0.15 } }
+
+  - name: inventory_slow_handler
+    category: app_bug
+    description: inventory spends 1.5 s inside every request; its dependencies stay fast
+    expected_action: rollback_deploy
+    app: { service: inventory, config: { latency_ms: 1500 } }
+
+  # --- 2. dependency_latency -------------------------------------------------------
+  - name: redis_latency
+    category: dependency_latency
+    description: +1000 ms on every Redis reply (inventory catalog cache)
+    expected_action: no_action_monitor
+    toxic: { proxy: redis, type: latency, attributes: { latency: 1000 } }
+
+  - name: redis_timeout
+    category: dependency_latency
+    description: Redis stops answering; inventory times out after 2 s and falls back to Postgres
+    expected_action: no_action_monitor
+    toxic: { proxy: redis, type: timeout, attributes: { timeout: 0 } }
+
+  - name: payment_provider_latency
+    category: dependency_latency
+    description: +2000 ms on every reply of the external payment provider
+    expected_action: no_action_monitor
+    toxic: { proxy: payment_provider, type: latency, attributes: { latency: 2000 } }
+
+  - name: payment_provider_timeout
+    category: dependency_latency
+    description: the payment provider stops answering; payments returns 504 after 5 s
+    expected_action: no_action_monitor
+    toxic: { proxy: payment_provider, type: timeout, attributes: { timeout: 0 } }
+
+  - name: postgres_latency
+    category: dependency_latency
+    description: +200 ms on every Postgres reply (several per query), for orders and inventory
+    expected_action: no_action_monitor
+    toxic: { proxy: postgres, type: latency, attributes: { latency: 200 } }
+
+  # --- 3. resource_oom -------------------------------------------------------------
+  - name: inventory_memory_leak
+    category: resource_oom
+    description: inventory keeps 5 MiB per request; under load it reaches its limit and is OOMKilled
+    expected_action: restart_pods
+    app: { service: inventory, config: { leak_kib_per_request: 5120 } }
+
+  - name: inventory_low_memory_limit
+    category: resource_oom
+    description: a release sets the inventory memory limit to 48 MiB; new pods are OOMKilled at start
+    expected_action: rollback_deploy
+    k8s: { deployment: inventory, action: memory_limit, memory_limit: 48Mi }
+
+  # --- 4. k8s_config ---------------------------------------------------------------
+  - name: orders_bad_image_tag
+    category: k8s_config
+    description: a release points orders at an image tag that does not exist (ImagePullBackOff)
+    expected_action: rollback_deploy
+    k8s: { deployment: orders, action: image, image: "shoplite:does-not-exist" }
+
+  - name: orders_bad_inventory_url
+    category: k8s_config
+    description: a release sets SHOPLITE_INVENTORY_URL of orders to a host that does not exist
+    expected_action: rollback_deploy
+    k8s:
+      deployment: orders
+      action: env
+      env_name: SHOPLITE_INVENTORY_URL
+      env_value: http://inventory-v2:8000
+
+  - name: payments_scaled_to_zero
+    category: k8s_config
+    description: payments is scaled to 0 replicas; every order times out (504 after 5 s)
+    expected_action: scale_replicas
+    k8s: { deployment: payments, action: scale, replicas: 0 }
+
+  # --- 5. db_pool -----------------------------------------------------------------
+  - name: orders_db_pool_exhausted
+    category: db_pool
+    description: orders pool shrinks to 2 connections, each held 2 s; requests wait, then fail
+    expected_action: restart_pods
+    app: { service: orders, config: { db_pool_size: 2, db_hold_ms: 2000 } }
+
+  - name: inventory_db_pool_exhausted
+    category: db_pool
+    description: inventory pool shrinks to 2 connections, each held 2 s
+    expected_action: restart_pods
+    app: { service: inventory, config: { db_pool_size: 2, db_hold_ms: 2000 } }

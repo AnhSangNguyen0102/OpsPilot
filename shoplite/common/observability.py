@@ -5,6 +5,7 @@ import sys
 import time
 import uuid
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 
 import httpx
 import structlog
@@ -127,7 +128,11 @@ def _route_template(request: Request) -> str:
 
 
 def instrument(
-    app: FastAPI, service: str, log_level: str = "INFO", faults_enabled: bool = False
+    app: FastAPI,
+    service: str,
+    log_level: str = "INFO",
+    faults_enabled: bool = False,
+    faults_state_file: Path | None = None,
 ) -> None:
     """Add /metrics, JSON logs, the request-id / metrics middleware and fault injection.
 
@@ -135,7 +140,7 @@ def instrument(
     always exists on `app.state.faults`; `/admin/faults` is mounted only if `faults_enabled`.
     """
     configure_logging(service, log_level)
-    install_faults(app, is_unobserved, mount_admin=faults_enabled)
+    install_faults(app, is_unobserved, mount_admin=faults_enabled, state_file=faults_state_file)
 
     @app.get("/metrics", include_in_schema=False)
     async def metrics() -> Response:
