@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
+from shoplite.common.dependencies import track_dependency
 from shoplite.common.faults import FaultConfig
 
 DEFAULT_POOL_SIZE = 5
@@ -28,24 +29,26 @@ class Database:
     """The engine a service uses for its whole lifetime, swappable by the db_pool fault.
 
     Repositories call `connect()` / `begin()` instead of holding an AsyncEngine, so the
-    fault can replace the pool while requests keep flowing.
+    fault can replace the pool while requests keep flowing. Each block counts as one call
+    to the "postgres" dependency, time spent waiting for a pooled connection included.
     """
 
-    def __init__(self, database_url: str) -> None:
+    def __init__(self, database_url: str, service: str) -> None:
         self._url = database_url
+        self._service = service
         self._pool_size: int | None = None
         self._hold_s = 0.0
         self._engine = make_engine(database_url, DEFAULT_POOL_SIZE, DEFAULT_MAX_OVERFLOW)
 
     @asynccontextmanager
     async def connect(self) -> AsyncIterator[AsyncConnection]:
-        async with self._engine.connect() as conn:
+        async with track_dependency(self._service, "postgres"), self._engine.connect() as conn:
             await self._hold(conn)
             yield conn
 
     @asynccontextmanager
     async def begin(self) -> AsyncIterator[AsyncConnection]:
-        async with self._engine.begin() as conn:
+        async with track_dependency(self._service, "postgres"), self._engine.begin() as conn:
             await self._hold(conn)
             yield conn
 
