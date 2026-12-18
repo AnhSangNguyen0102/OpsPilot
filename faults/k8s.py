@@ -24,6 +24,10 @@ from kubernetes.client.exceptions import ApiException
 
 DEFAULT_NAMESPACE = "shoplite"
 DEFAULT_RELEASE = "shoplite"
+# Where loadtest/ (kubectl apply -k loadtest) puts Locust and its locustfile ConfigMap.
+LOADTEST_NAMESPACE = "loadtest"
+LOCUST_IMAGE = "locustio/locust:2.48.0"
+SPIKE_LABEL = "opspilot.dev/load"
 
 # The fields a fault may change. reset restores exactly these.
 CONTAINER_FIELDS = ("image", "env", "resources")
@@ -114,10 +118,12 @@ class K8sFaults:
         release: str = DEFAULT_RELEASE,
         apps: k8s.AppsV1Api | None = None,
         core: k8s.CoreV1Api | None = None,
+        batch: k8s.BatchV1Api | None = None,
     ) -> None:
         self._api = api
         self._apps = apps or k8s.AppsV1Api(api)
         self._core = core or k8s.CoreV1Api(api)
+        self._batch = batch or k8s.BatchV1Api(api)
         self.namespace = namespace
         self.release = release
 
@@ -168,6 +174,85 @@ class K8sFaults:
         self._apps.patch_namespaced_deployment_scale(
             deployment, self.namespace, {"spec": {"replicas": replicas}}
         )
+
+    def start_load(self, users: int, duration_s: int) -> str:
+        """Run extra Locust users against orders for `duration_s`, as a Job; return its name.
+
+        Uses the locustfile ConfigMap that `kubectl apply -k loadtest` creates.
+        """
+        args = [
+            "-f", "/mnt/locust/locustfile.py",
+            "--host", f"http://orders.{self.namespace}:8000",
+            "--headless", "--only-summary",
+            "--users", str(users), "--spawn-rate", str(users),
+            "--run-time", f"{duration_s}s",
+            # Failed requests are what the spike may cause, not a reason to fail the Job.
+            "--exit-code-on-error", "0",
+        ]  # fmt: skip
+        job = {
+            "apiVersion": "batch/v1",
+            "kind": "Job",
+            "metadata": {"generateName": "locust-spike-", "labels": {SPIKE_LABEL: "spike"}},
+            "spec": {
+                "backoffLimit": 0,
+                "activeDeadlineSeconds": duration_s + 120,
+                "ttlSecondsAfterFinished": 600,
+                "template": {
+                    "metadata": {"labels": {SPIKE_LABEL: "spike"}},
+                    "spec": {
+                        "restartPolicy": "Never",
+                        "automountServiceAccountToken": False,
+                        "containers": [
+                            {
+                                "name": "locust",
+                                "image": LOCUST_IMAGE,
+                                "args": args,
+                                "env": [
+                                    {
+                                        "name": "INVENTORY_URL",
+                                        "value": f"http://inventory.{self.namespace}:8000",
+                                    }
+                                ],
+                                "resources": {
+                                    "requests": {"cpu": "100m", "memory": "64Mi"},
+                                    "limits": {"cpu": "1", "memory": "256Mi"},
+                                },
+                                "volumeMounts": [
+                                    {"name": "locustfile", "mountPath": "/mnt/locust"}
+                                ],
+                            }
+                        ],
+                        "volumes": [{"name": "locustfile", "configMap": {"name": "locustfile"}}],
+                    },
+                },
+            },
+        }
+        try:
+            created = self._batch.create_namespaced_job(LOADTEST_NAMESPACE, job)  # type: ignore[arg-type]
+        except ApiException as exc:
+            raise FaultError(
+                f"cannot start load in namespace {LOADTEST_NAMESPACE} ({exc.reason}); "
+                "run `kubectl apply -k loadtest` first"
+            ) from exc
+        assert created.metadata is not None and created.metadata.name is not None
+        return created.metadata.name
+
+    def stop_load(self) -> int:
+        """Delete every spike Job (and its pods); return how many there were."""
+        try:
+            jobs = self._batch.list_namespaced_job(
+                LOADTEST_NAMESPACE, label_selector=f"{SPIKE_LABEL}=spike"
+            ).items
+        except ApiException as exc:
+            if exc.status == 404:
+                return 0
+            raise
+        for job in jobs:
+            assert job.metadata is not None and job.metadata.name is not None
+            self._batch.delete_namespaced_job(
+                job.metadata.name, LOADTEST_NAMESPACE, propagation_policy="Background"
+            )
+        return len(jobs)
 
     # --- reset ---
 

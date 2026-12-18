@@ -54,6 +54,13 @@ class K8sFault(_Strict):
         return self
 
 
+class LoadSpike(_Strict):
+    """Extra Locust users for a while, on top of the background load (task 2.6)."""
+
+    users: int
+    duration_s: int
+
+
 class Scenario(_Strict):
     name: str
     category: Category
@@ -62,11 +69,12 @@ class Scenario(_Strict):
     app: AppFault | None = None
     toxic: ToxicFault | None = None
     k8s: K8sFault | None = None
+    load: LoadSpike | None = None
 
     @model_validator(mode="after")
     def _exactly_one_mechanism(self) -> Self:
-        if sum(m is not None for m in (self.app, self.toxic, self.k8s)) != 1:
-            raise ValueError(f"scenario {self.name} needs exactly one of app, toxic, k8s")
+        if sum(m is not None for m in (self.app, self.toxic, self.k8s, self.load)) != 1:
+            raise ValueError(f"scenario {self.name} needs exactly one of app, toxic, k8s, load")
         return self
 
 

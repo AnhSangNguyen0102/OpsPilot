@@ -23,6 +23,7 @@ the Kubernetes API server's service proxy, so no `kubectl port-forward` is neede
 | `app` | `PUT /admin/faults` on one service: error rate, internal latency, memory leak, DB pool size and hold | `shoplite/common/faults.py` |
 | `toxic` | A Toxiproxy toxic (`latency`, `timeout`) on the `redis`, `postgres` or `payment_provider` proxy | `faults/toxiproxy.py` |
 | `k8s` | Changes a Deployment like a bad release: `image`, `env`, `memory_limit`, `scale` | `faults/k8s.py` |
+| `load` | Extra Locust users for a while, as a Job in the `loadtest` namespace (needs `kubectl apply -k loadtest`) | `faults/k8s.py`, `loadtest/` |
 
 `k8s` changes create a new ReplicaSet revision, so they appear in `kubectl rollout history`
 just as a real deploy would.
@@ -31,12 +32,13 @@ just as a real deploy would.
 
 `faults reset` undoes everything, in this order:
 
-1. Every Deployment gets back the image, env, resources and replicas the Helm release
+1. Spike Jobs in `loadtest` are deleted (the background load stays).
+2. Every Deployment gets back the image, env, resources and replicas the Helm release
    declares. The manifest is read from the release Secret (`sh.helm.release.v1.*`), so no
    `helm` binary is needed and changes made by hand are undone too. It waits for the
    rollout unless `--no-wait`.
-2. `POST /reset` on Toxiproxy removes every toxic.
-3. `DELETE /admin/faults` on each service.
+3. `POST /reset` on Toxiproxy removes every toxic.
+4. `DELETE /admin/faults` on each service.
 
 Each `app` fault config is also saved in the pod's `/tmp` emptyDir: it survives a container
 restart (an OOMKill does not cure the leak) and goes away with the pod, which is what

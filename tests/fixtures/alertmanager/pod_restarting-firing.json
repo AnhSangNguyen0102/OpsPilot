@@ -1,0 +1,57 @@
+{
+  "version": "4",
+  "groupKey": "{}/{opspilot=\"true\"}:{alertname=\"ShopLitePodRestarting\", service=\"inventory\"}",
+  "truncatedAlerts": 0,
+  "status": "firing",
+  "receiver": "opspilot",
+  "groupLabels": {
+    "alertname": "ShopLitePodRestarting",
+    "service": "inventory"
+  },
+  "commonLabels": {
+    "alertname": "ShopLitePodRestarting",
+    "container": "inventory",
+    "endpoint": "http",
+    "instance": "10.42.0.41:8080",
+    "job": "kube-state-metrics",
+    "namespace": "shoplite",
+    "opspilot": "true",
+    "pod": "inventory-65d485d545-7c7xt",
+    "prometheus": "observability/kps-kube-prometheus-stack-prometheus",
+    "service": "inventory",
+    "severity": "critical",
+    "uid": "87c02f40-dcdd-45e8-b2c4-488ebcdfa32a"
+  },
+  "commonAnnotations": {
+    "description": "A container that keeps restarting: crash at start, failing liveness probe or OOMKilled.",
+    "summary": "inventory: pod inventory-65d485d545-7c7xt restarted 3 times in 5 minutes"
+  },
+  "externalURL": "http://kps-kube-prometheus-stack-alertmanager.observability:9093",
+  "alerts": [
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "ShopLitePodRestarting",
+        "container": "inventory",
+        "endpoint": "http",
+        "instance": "10.42.0.41:8080",
+        "job": "kube-state-metrics",
+        "namespace": "shoplite",
+        "opspilot": "true",
+        "pod": "inventory-65d485d545-7c7xt",
+        "prometheus": "observability/kps-kube-prometheus-stack-prometheus",
+        "service": "inventory",
+        "severity": "critical",
+        "uid": "87c02f40-dcdd-45e8-b2c4-488ebcdfa32a"
+      },
+      "annotations": {
+        "description": "A container that keeps restarting: crash at start, failing liveness probe or OOMKilled.",
+        "summary": "inventory: pod inventory-65d485d545-7c7xt restarted 3 times in 5 minutes"
+      },
+      "startsAt": "2026-12-18T15:44:10.293000Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://kps-kube-prometheus-stack-prometheus.observability:9090/graph?g0.expr=label_replace%28increase%28kube_pod_container_status_restarts_total%7Bnamespace%3D%22shoplite%22%7D%5B5m%5D%29%2C+%22service%22%2C+%22%241%22%2C+%22container%22%2C+%22%28.%2B%29%22%29+%3E+2&g0.tab=1",
+      "fingerprint": "a623c9e3c07c9af9"
+    }
+  ]
+}

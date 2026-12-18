@@ -145,6 +145,15 @@ def test_inject_k8s_fault_calls_the_matching_action(injector: Injector, recorder
     ]
 
 
+def test_inject_load_spike_starts_a_job(injector: Injector, recorder: Recorder) -> None:
+    scenario = load_catalog().get("load_spike")
+    assert scenario is not None and scenario.category == "false_alarm"
+
+    injector.inject(scenario)
+
+    assert recorder.calls == [("start_load", 24, 120)]
+
+
 def test_reset_restores_deployments_first_then_waits(
     injector: Injector, recorder: Recorder
 ) -> None:
@@ -153,7 +162,8 @@ def test_reset_restores_deployments_first_then_waits(
     injector.reset(wait=True)
 
     kinds = [call[0] for call in recorder.calls]
-    assert kinds[:3] == ["reset", "wait", "reset"]  # k8s reset, wait, toxiproxy reset
+    # spike Jobs, Deployments, wait for them, then Toxiproxy
+    assert kinds[:4] == ["stop_load", "reset", "wait", "reset"]
     cleared = [call[1] for call in recorder.calls if call[0] == "http"]
     assert cleared == list(SHOPLITE_SERVICES)
 
