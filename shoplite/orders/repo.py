@@ -4,8 +4,9 @@ from datetime import datetime
 from typing import Protocol
 
 from sqlalchemy import DateTime, String, Uuid, insert, select
-from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+from shoplite.common.db import Database
 
 
 @dataclass(frozen=True)
@@ -42,15 +43,15 @@ class Order(Base):
 
 
 class PostgresOrderRepo:
-    def __init__(self, engine: AsyncEngine) -> None:
-        self._engine = engine
+    def __init__(self, db: Database) -> None:
+        self._db = db
 
     async def init_schema(self) -> None:
-        async with self._engine.begin() as conn:
+        async with self._db.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
 
     async def save(self, order: OrderRecord) -> None:
-        async with self._engine.begin() as conn:
+        async with self._db.begin() as conn:
             await conn.execute(
                 insert(Order).values(
                     id=order.id,
@@ -64,7 +65,7 @@ class PostgresOrderRepo:
             )
 
     async def get(self, order_id: uuid.UUID) -> OrderRecord | None:
-        async with self._engine.connect() as conn:
+        async with self._db.connect() as conn:
             row = (
                 await conn.execute(select(*Order.__table__.columns).where(Order.id == order_id))
             ).one_or_none()

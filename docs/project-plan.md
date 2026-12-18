@@ -16,13 +16,14 @@ _Dự án 1/2 · Người đọc: AnhSangNguyen0102 · Lập: 13/12/2026 · Cậ
 
 ## 0. Tiến độ hiện tại và điều chỉnh so với bản gốc
 
-### Tiến độ (17/12/2026)
+### Tiến độ (18/12/2026)
 
 | Tuần | Nội dung | Trạng thái |
 |---|---|---|
 | 0 | Nền tảng, Azure, OIDC, lớp LLM; nghiên cứu R1, R2; ADR 0001 | ✅ 0.1–0.5 xong, đã merge vào `main` |
 | 1 | ShopLite + observability | ✅ 1.1–1.4 xong; cụm đo được 3,2 GiB RAM (xem `deploy/observability/README.md`) |
-| 2–8 | Còn lại | ⬜ |
+| 2 | Fault injection, tải nền, cảnh báo | 🔄 2.1 xong |
+| 3–8 | Còn lại | ⬜ |
 
 ### Những điểm đã thay đổi so với kế hoạch ban đầu
 
@@ -330,7 +331,7 @@ Mỗi dòng là một đơn vị công việc làm trong một buổi (2–4 gi�
 
 | Mã | Công việc | Module / công cụ | Tiêu chí hoàn thành | Giờ | Trạng thái |
 |---|---|---|---|---|---|
-| 2.1 | `common/faults.py` + endpoint nội bộ `/admin/faults`: bật/tắt lỗi 500, độ trễ nội bộ, thu nhỏ DB pool, rò bộ nhớ | common/faults.py | Bật/tắt qua HTTP, tỷ lệ lỗi thay đổi ngay trên `/metrics` | 3 | ⬜ |
+| 2.1 | `common/faults.py` + endpoint nội bộ `/admin/faults`: bật/tắt lỗi 500, độ trễ nội bộ, thu nhỏ DB pool, rò bộ nhớ | common/faults.py | Bật/tắt qua HTTP, tỷ lệ lỗi thay đổi ngay trên `/metrics` | 3 | ✅ |
 | 2.2 | Toxiproxy chen giữa service ↔ Redis, PostgreSQL, payment mock | Toxiproxy, httpx | Thêm/xóa 1000 ms tới Redis bằng 1 lệnh; p95 tăng tương ứng | 2 | ⬜ |
 | 2.3 | Kịch bản K8s: image sai tag, sai env, memory limit thấp gây OOM, `replicas=0` | kubernetes client | Mỗi kịch bản có lệnh reset đưa Deployment về trạng thái sạch | 2 | ⬜ |
 | 2.4 | CLI `faults` (typer) đọc `faults/catalog.yaml`: `list`, `inject <name>`, `reset` | typer, YAML | `faults inject redis_latency` / `faults reset` ổn định, thông báo rõ | 2 | ⬜ |

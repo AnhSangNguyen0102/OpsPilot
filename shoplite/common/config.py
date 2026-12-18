@@ -15,6 +15,8 @@ class ShopliteSettings(BaseSettings):
     PAYMENT_PROVIDER_URL: str = "http://localhost:8004"
 
     LOG_LEVEL: str = "INFO"
+    # Mounts the unauthenticated /admin/faults endpoint (task 2.1). Never expose it publicly.
+    FAULTS_ENABLED: bool = False
 
     # Timeout in seconds for every outgoing HTTP call between services.
     HTTP_TIMEOUT_S: float = 5.0
