@@ -59,3 +59,47 @@ Limits raised after measuring: Grafana was OOMKilled at 256 Mi on first login (n
 its two sidecars at 96 Mi (now 192 Mi).
 
 Re-measure with `kubectl top nodes` and `kubectl top pods -A` after changing any limits.
+
+## Alerts (task 2.5)
+
+Rules live in [`deploy/prometheus-rules/shoplite-alerts.yaml`](../prometheus-rules/shoplite-alerts.yaml):
+
+```powershell
+kubectl apply -f deploy/prometheus-rules/shoplite-alerts.yaml
+```
+
+| Alert | Fires when | `for` |
+|---|---|---|
+| `ShopLiteHighErrorRate` | 5xx share of a service over 2 min > 5 %, with > 0.1 req/s | 1m |
+| `ShopLiteHighLatencyP95` | p95 of a service over 2 min > 800 ms, with > 0.1 req/s | 2m |
+| `ShopLitePodRestarting` | a ShopLite container restarted > 2 times in 5 min | 1m |
+| `ShopLiteRolloutStuck` | a Deployment keeps more pods than desired (new pods never ready) or fewer available | 3m |
+
+`ShopLiteRolloutStuck` is not in the original plan: with one replica, a release whose new
+pod cannot start (bad image tag, memory limit too low) leaves the old pod serving, so no
+golden signal moves and the other three rules stay silent.
+
+Every rule adds `opspilot: "true"` and a `service` label. Alertmanager (configured in
+`kube-prometheus-stack.values.yaml`) groups by `alertname, service`, waits 15 s, and sends
+those alerts, firing and resolved, to `POST /api/v1/alerts/webhook`. Everything else,
+the chart's default rules included, goes to a `null` receiver.
+
+Locally OpsPilot runs on the host and k3d pods reach it as `host.k3d.internal`:
+
+```powershell
+$env:ALERT_CAPTURE_DIR = ".opspilot/alerts"   # optional: keep every payload as a file
+uv run uvicorn opspilot.api.main:app --host 0.0.0.0 --port 8080
+```
+
+Measured on k3d (2026-12-18) with the background load of `loadtest/` (6 users) running:
+
+| Injected | Webhook | After |
+|---|---|---|
+| `orders_errors_15` | `ShopLiteHighErrorRate` firing (orders 13 %) | 2 min 1 s |
+| `faults reset` | `ShopLiteHighErrorRate` resolved | ~2 min |
+| `redis_latency` | `ShopLiteHighLatencyP95` firing (orders p95 2.4 s) | ~1 min, not a clean figure: the rule was already pending from the previous fault; expect ~2.5 min (`for: 2m`) |
+| `orders_bad_image_tag` | `ShopLiteRolloutStuck` firing | ~3.5 min (`for: 3m`) |
+| `inventory_memory_leak` | `ShopLitePodRestarting` (3 restarts) and `ShopLiteHighErrorRate` (orders) | 2 min 1 s |
+| `load_spike` (×5 traffic) | none: 0 % 5xx, orders p95 peaked at 643 ms | |
+
+One sample payload per rule is kept in `tests/fixtures/alertmanager/`.
