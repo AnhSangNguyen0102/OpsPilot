@@ -47,7 +47,8 @@ def create_app(provider: httpx.AsyncClient | None = None) -> FastAPI:
             yield
 
     app = FastAPI(title="ShopLite payments", lifespan=lifespan)
-    instrument(app, "payments", ShopliteSettings().LOG_LEVEL)
+    config = ShopliteSettings()
+    instrument(app, "payments", config.LOG_LEVEL, config.FAULTS_ENABLED)
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:

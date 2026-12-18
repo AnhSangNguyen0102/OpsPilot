@@ -3,6 +3,8 @@
 #         -d '{"sku": "SKU-001", "quantity": 2}'
 #
 # The Postgres password is a throwaway for this local stack only.
+# Faults: curl -X PUT localhost:8001/admin/faults -H "content-type: application/json" \
+#           -d '{"error_rate": 0.5}'   (curl -X DELETE ... to clear)
 
 x-shoplite: &shoplite
   build:
@@ -15,6 +17,8 @@ x-shoplite: &shoplite
     SHOPLITE_INVENTORY_URL: http://inventory:8000
     SHOPLITE_PAYMENTS_URL: http://payments:8000
     SHOPLITE_PAYMENT_PROVIDER_URL: http://payment-mock:8000
+    # Mounts /admin/faults (task 2.1); local stack only.
+    SHOPLITE_FAULTS_ENABLED: "true"
   restart: unless-stopped
 
 services:
