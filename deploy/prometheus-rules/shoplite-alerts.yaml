@@ -1,0 +1,90 @@
+# ShopLite alert rules (task 2.5). Every alert carries `opspilot: "true"`, the label the
+# Alertmanager route in deploy/observability/kube-prometheus-stack.values.yaml sends to the
+# OpsPilot webhook, and a `service` label naming the ShopLite service.
+#
+# Apply: kubectl apply -f deploy/prometheus-rules/shoplite-alerts.yaml
+# `for:` keeps one bad scrape or a single failed request from paging anyone; the target is
+# a webhook 1-2 minutes after a fault is injected under steady traffic.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: shoplite-alerts
+  namespace: observability
+  labels:
+    app.kubernetes.io/part-of: opspilot
+spec:
+  groups:
+    - name: shoplite.golden-signals
+      rules:
+        - alert: ShopLiteHighErrorRate
+          # Share of 5xx over 2 minutes, only where there is real traffic (> 0.1 req/s), so
+          # one failed request out of three does not count as 33 %.
+          expr: |
+            (
+              sum by (service) (rate(http_requests_total{status=~"5.."}[2m]))
+              /
+              sum by (service) (rate(http_requests_total[2m]))
+            ) > 0.05
+            and
+            sum by (service) (rate(http_requests_total[2m])) > 0.1
+          for: 1m
+          labels:
+            severity: critical
+            opspilot: "true"
+          annotations:
+            summary: "{{ $labels.service }}: {{ $value | humanizePercentage }} of requests fail with 5xx"
+            description: "5xx share of {{ $labels.service }} over the last 2 minutes is above 5 %."
+
+        - alert: ShopLiteHighLatencyP95
+          expr: |
+            histogram_quantile(
+              0.95, sum by (le, service) (rate(http_request_duration_seconds_bucket[2m]))
+            ) > 0.8
+            and
+            sum by (service) (rate(http_requests_total[2m])) > 0.1
+          for: 2m
+          labels:
+            severity: warning
+            opspilot: "true"
+          annotations:
+            summary: "{{ $labels.service }}: p95 latency {{ $value | humanizeDuration }}"
+            description: "p95 latency of {{ $labels.service }} over the last 2 minutes is above 800 ms."
+
+    - name: shoplite.kubernetes
+      rules:
+        - alert: ShopLitePodRestarting
+          # Container name = Deployment name = service in the ShopLite chart.
+          expr: |
+            label_replace(
+              increase(kube_pod_container_status_restarts_total{namespace="shoplite"}[5m]),
+              "service", "$1", "container", "(.+)"
+            ) > 2
+          for: 1m
+          labels:
+            severity: critical
+            opspilot: "true"
+          annotations:
+            summary: "{{ $labels.service }}: pod {{ $labels.pod }} restarted {{ $value | printf \"%.0f\" }} times in 5 minutes"
+            description: "A container that keeps restarting: crash at start, failing liveness probe or OOMKilled."
+
+        - alert: ShopLiteRolloutStuck
+          # A release whose new pods never become ready. With one replica the old pod keeps
+          # serving, so no golden signal moves: this is the only alert such a release raises.
+          # The stuck rollout shows as old and new pods side by side (replicas > desired);
+          # updatedReplicas does not help, it counts the new pod even when it is not ready.
+          expr: |
+            label_replace(
+              kube_deployment_status_replicas{namespace="shoplite"}
+                > kube_deployment_spec_replicas{namespace="shoplite"}
+              or
+              kube_deployment_status_replicas_available{namespace="shoplite"}
+                < kube_deployment_spec_replicas{namespace="shoplite"},
+              "service", "$1", "deployment", "(.+)"
+            )
+          for: 3m
+          labels:
+            severity: warning
+            opspilot: "true"
+          annotations:
+            summary: "{{ $labels.service }}: rollout has not finished for 3 minutes"
+            description: "Deployment {{ $labels.deployment }} keeps more pods than desired (new pods not ready) or fewer available than desired."

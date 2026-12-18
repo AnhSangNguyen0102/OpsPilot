@@ -1,0 +1,16 @@
+# Background load for experiments (task 2.6): kubectl apply -k loadtest
+# Stop it: kubectl delete -k loadtest
+# Its own namespace, so Fluent Bit (shoplite and opspilot only) does not ship Locust logs
+# into Loki next to ShopLite's.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: loadtest
+resources:
+  - background.yaml
+configMapGenerator:
+  - name: locustfile
+    files:
+      - locustfile.py
+generatorOptions:
+  # Fixed name: spike Jobs created by `faults inject load_spike` mount it too.
+  disableNameSuffixHash: true

@@ -1,0 +1,43 @@
+{
+  "version": "4",
+  "groupKey": "{}/{opspilot=\"true\"}:{alertname=\"ShopLiteHighErrorRate\", service=\"orders\"}",
+  "truncatedAlerts": 0,
+  "status": "firing",
+  "receiver": "opspilot",
+  "groupLabels": {
+    "alertname": "ShopLiteHighErrorRate",
+    "service": "orders"
+  },
+  "commonLabels": {
+    "alertname": "ShopLiteHighErrorRate",
+    "opspilot": "true",
+    "prometheus": "observability/kps-kube-prometheus-stack-prometheus",
+    "service": "orders",
+    "severity": "critical"
+  },
+  "commonAnnotations": {
+    "description": "5xx share of orders over the last 2 minutes is above 5 %.",
+    "summary": "orders: 13% of requests fail with 5xx"
+  },
+  "externalURL": "http://kps-kube-prometheus-stack-alertmanager.observability:9093",
+  "alerts": [
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "ShopLiteHighErrorRate",
+        "opspilot": "true",
+        "prometheus": "observability/kps-kube-prometheus-stack-prometheus",
+        "service": "orders",
+        "severity": "critical"
+      },
+      "annotations": {
+        "description": "5xx share of orders over the last 2 minutes is above 5 %.",
+        "summary": "orders: 13% of requests fail with 5xx"
+      },
+      "startsAt": "2026-12-18T15:31:23.951000Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://kps-kube-prometheus-stack-prometheus.observability:9090/graph?g0.expr=%28sum+by+%28service%29+%28rate%28http_requests_total%7Bstatus%3D~%225..%22%7D%5B2m%5D%29%29+%2F+sum+by+%28service%29+%28rate%28http_requests_total%5B2m%5D%29%29%29+%3E+0.05+and+sum+by+%28service%29+%28rate%28http_requests_total%5B2m%5D%29%29+%3E+0.1&g0.tab=1",
+      "fingerprint": "00c8ab1715eee6d1"
+    }
+  ]
+}
