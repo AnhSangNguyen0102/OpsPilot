@@ -22,7 +22,7 @@ _Dự án 1/2 · Người đọc: AnhSangNguyen0102 · Lập: 13/12/2026 · Cậ
 |---|---|---|
 | 0 | Nền tảng, Azure, OIDC, lớp LLM; nghiên cứu R1, R2; ADR 0001 | ✅ 0.1–0.5 xong, đã merge vào `main` |
 | 1 | ShopLite + observability | ✅ 1.1–1.4 xong; cụm đo được 3,2 GiB RAM (xem `deploy/observability/README.md`) |
-| 2 | Fault injection, tải nền, cảnh báo | 🔄 2.1–2.2 xong |
+| 2 | Fault injection, tải nền, cảnh báo | 🔄 2.1–2.4 xong (`faults/README.md`) |
 | 3–8 | Còn lại | ⬜ |
 
 ### Những điểm đã thay đổi so với kế hoạch ban đầu
@@ -38,6 +38,7 @@ Các thay đổi dưới đây đến từ kết quả thực tế của tuần 
 | Lớp LLM | Một file `llm/adapter.py` | Tách thành `llm/schemas.py` (kiểu trung lập + `LLMProvider` Protocol), `llm/gemini.py`, `llm/client.py` (`LLMClient`), `llm/cache.py` (cache SHA-256), `llm/usage.py` (bảng giá + usage log). Model mặc định `gemini-3.8-flash`; giá ghi ngày 14/12/2026 | Các task sau gọi qua `LLMClient`; tool calling/structured output sẽ được thêm vào lớp này ở tuần 3–4 |
 | Secret scan | gitleaks trong pre-commit | Gitleaks chạy trong CI (job `secrets-scan`); pre-commit gồm ruff, ruff-format, mypy | — |
 | Metric phụ thuộc | `get_dependency_metrics` đọc độ trễ/lỗi gọi ra ngoài, chưa có task tạo metric | Thêm ở task 2.2: `dependency_requests_total{service,target,outcome}` và `dependency_request_duration_seconds{service,target}` cho Postgres, Redis, HTTP; `outcome="pool_timeout"` thay cho `pool_exhausted_count`. Redis lỗi/chậm thì bỏ qua cache, không làm hỏng request | Task 3.x viết PromQL của `get_dependency_metrics` trên hai metric này |
+| Kịch bản K8s & CLI | Sai `DB_HOST`; memory limit 64 MiB; CLI chạy cạnh cụm | Sai `SHOPLITE_INVENTORY_URL` của `orders` (sai `DB_HOST` chỉ làm pod mới crash-loop, pod cũ vẫn phục vụ nên không có triệu chứng); limit 48 MiB (64 MiB chưa chắc OOM lúc khởi động). CLI gọi `/admin/faults` và Toxiproxy qua service proxy của API server, không cần port-forward; `reset` đọc manifest từ Secret của Helm release. Cấu hình lỗi `app` được lưu trong emptyDir `/tmp` để OOMKill không tự chữa rò bộ nhớ | `get_k8s_events` phải đọc cả `lastState` của container vì kubelet không ghi OOMKilled thành Warning event |
 | Mẫu báo cáo sự cố | `docs/research/` | [`docs/templates/incident-report.md`](templates/incident-report.md) | Task 4.2 chuyển mẫu này thành schema Pydantic |
 
 ### Việc tồn đọng từ tuần 0
@@ -334,8 +335,8 @@ Mỗi dòng là một đơn vị công việc làm trong một buổi (2–4 gi�
 |---|---|---|---|---|---|
 | 2.1 | `common/faults.py` + endpoint nội bộ `/admin/faults`: bật/tắt lỗi 500, độ trễ nội bộ, thu nhỏ DB pool, rò bộ nhớ | common/faults.py | Bật/tắt qua HTTP, tỷ lệ lỗi thay đổi ngay trên `/metrics` | 3 | ✅ |
 | 2.2 | Toxiproxy chen giữa service ↔ Redis, PostgreSQL, payment mock | Toxiproxy, httpx | Thêm/xóa 1000 ms tới Redis bằng 1 lệnh; p95 tăng tương ứng | 2 | ✅ |
-| 2.3 | Kịch bản K8s: image sai tag, sai env, memory limit thấp gây OOM, `replicas=0` | kubernetes client | Mỗi kịch bản có lệnh reset đưa Deployment về trạng thái sạch | 2 | ⬜ |
-| 2.4 | CLI `faults` (typer) đọc `faults/catalog.yaml`: `list`, `inject <name>`, `reset` | typer, YAML | `faults inject redis_latency` / `faults reset` ổn định, thông báo rõ | 2 | ⬜ |
+| 2.3 | Kịch bản K8s: image sai tag, sai env, memory limit thấp gây OOM, `replicas=0` | kubernetes client | Mỗi kịch bản có lệnh reset đưa Deployment về trạng thái sạch | 2 | ✅ |
+| 2.4 | CLI `faults` (typer) đọc `faults/catalog.yaml`: `list`, `inject <name>`, `reset` | typer, YAML | `faults inject redis_latency` / `faults reset` ổn định, thông báo rõ | 2 | ✅ |
 | 2.5 | Alert rules (error rate > 5%, p95 > 800 ms, pod restart > 2 trong 5 phút; có `for:` chống báo giả) + Alertmanager webhook tới endpoint nhận thử | Prometheus rules YAML | Tiêm lỗi → webhook JSON đến trong 1–2 phút; lưu payload mẫu | 2 | ⬜ |
 | 2.6 | `loadtest/locustfile.py`: tải nền 5–10 RPS + spike ×5 cho ca nhiễu | locust | Locust chạy ổn định 15 phút không làm sập cụm k3d | 1 | ⬜ |
 

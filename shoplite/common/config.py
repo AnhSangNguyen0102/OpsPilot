@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -17,6 +19,8 @@ class ShopliteSettings(BaseSettings):
     LOG_LEVEL: str = "INFO"
     # Mounts the unauthenticated /admin/faults endpoint (task 2.1). Never expose it publicly.
     FAULTS_ENABLED: bool = False
+    # Where the fault config is kept so it survives a container restart (an emptyDir path).
+    FAULTS_STATE_FILE: Path | None = None
 
     # Timeout in seconds for every outgoing HTTP call between services.
     HTTP_TIMEOUT_S: float = 5.0

@@ -75,6 +75,7 @@ def create_app(deps: InventoryDeps | None = None) -> FastAPI:
                 db = Database(settings.DATABASE_URL, "inventory")
                 stack.push_async_callback(db.dispose)
                 app.state.faults.add_listener(db.apply_faults)
+                await db.apply_faults(app.state.faults.config)
                 repo = PostgresInventoryRepo(db)
                 await repo.init_schema()
                 redis = Redis.from_url(
@@ -89,7 +90,7 @@ def create_app(deps: InventoryDeps | None = None) -> FastAPI:
 
     app = FastAPI(title="ShopLite inventory", lifespan=lifespan)
     config = ShopliteSettings()
-    instrument(app, "inventory", config.LOG_LEVEL, config.FAULTS_ENABLED)
+    instrument(app, "inventory", config.LOG_LEVEL, config.FAULTS_ENABLED, config.FAULTS_STATE_FILE)
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:
