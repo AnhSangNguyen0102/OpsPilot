@@ -12,11 +12,12 @@ x-shoplite: &shoplite
     dockerfile: shoplite/Dockerfile
   image: shoplite:dev
   environment:
-    SHOPLITE_DATABASE_URL: postgresql+asyncpg://shoplite:shoplite-local@postgres:5432/shoplite
-    SHOPLITE_REDIS_URL: redis://redis:6379/0
+    # Postgres, Redis and the payment provider are reached through Toxiproxy (task 2.2).
+    SHOPLITE_DATABASE_URL: postgresql+asyncpg://shoplite:shoplite-local@toxiproxy:15432/shoplite
+    SHOPLITE_REDIS_URL: redis://toxiproxy:16379/0
     SHOPLITE_INVENTORY_URL: http://inventory:8000
     SHOPLITE_PAYMENTS_URL: http://payments:8000
-    SHOPLITE_PAYMENT_PROVIDER_URL: http://payment-mock:8000
+    SHOPLITE_PAYMENT_PROVIDER_URL: http://toxiproxy:18000
     # Mounts /admin/faults (task 2.1); local stack only.
     SHOPLITE_FAULTS_ENABLED: "true"
   restart: unless-stopped
@@ -42,6 +43,18 @@ services:
       timeout: 3s
       retries: 15
 
+  # Sits between the services and Postgres / Redis / payment-mock; its API (8474) adds
+  # latency or timeouts on demand. Proxies: deploy/toxiproxy/toxiproxy.json.
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.12.0
+    command: ["-host", "0.0.0.0", "-config", "/config/toxiproxy.json"]
+    volumes:
+      - ./deploy/toxiproxy/toxiproxy.json:/config/toxiproxy.json:ro
+    ports: ["8474:8474"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
   payment-mock:
     <<: *shoplite
     command: ["uvicorn", "shoplite.payment_mock.app:app", "--host", "0.0.0.0", "--port", "8000"]
@@ -53,17 +66,19 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
+      toxiproxy: { condition: service_started }
 
   payments:
     <<: *shoplite
     command: ["uvicorn", "shoplite.payments.app:app", "--host", "0.0.0.0", "--port", "8000"]
     ports: ["8003:8000"]
-    depends_on: [payment-mock]
+    depends_on: [payment-mock, toxiproxy]
 
   orders:
     <<: *shoplite
     ports: ["8001:8000"]
     depends_on:
       postgres: { condition: service_healthy }
+      toxiproxy: { condition: service_started }
       inventory: { condition: service_started }
       payments: { condition: service_started }

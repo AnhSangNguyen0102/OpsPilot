@@ -25,11 +25,13 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       {{- if $svc.needsDatabase }}
-      # Wait for Postgres so the schema setup at startup does not crash-loop the pod.
+      # Wait for Postgres (through Toxiproxy when enabled, the path the service uses) so the
+      # schema setup at startup does not crash-loop the pod.
       initContainers:
         - name: wait-for-postgres
           image: {{ $.Values.postgres.image }}
-          command: ["sh", "-c", "until pg_isready -h postgres -p 5432 -U {{ $.Values.postgres.user }}; do sleep 1; done"]
+          {{- $pg := splitList ":" (include "shoplite.postgresAddr" $) }}
+          command: ["sh", "-c", "until pg_isready -h {{ index $pg 0 }} -p {{ index $pg 1 }} -U {{ $.Values.postgres.user }}; do sleep 1; done"]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -58,13 +60,13 @@ spec:
                   name: shoplite-db
                   key: database-url
             - name: SHOPLITE_REDIS_URL
-              value: redis://redis:6379/0
+              value: redis://{{ include "shoplite.redisAddr" $ }}/0
             - name: SHOPLITE_INVENTORY_URL
               value: http://inventory:8000
             - name: SHOPLITE_PAYMENTS_URL
               value: http://payments:8000
             - name: SHOPLITE_PAYMENT_PROVIDER_URL
-              value: http://payment-mock:8000
+              value: http://{{ include "shoplite.paymentProviderAddr" $ }}
           readinessProbe:
             httpGet: { path: /healthz, port: http }
             periodSeconds: 5
