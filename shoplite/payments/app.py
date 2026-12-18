@@ -42,7 +42,12 @@ def create_app(provider: httpx.AsyncClient | None = None) -> FastAPI:
             else:
                 settings = ShopliteSettings()
                 app.state.provider = await stack.enter_async_context(
-                    make_client(settings.PAYMENT_PROVIDER_URL, settings.HTTP_TIMEOUT_S)
+                    make_client(
+                        settings.PAYMENT_PROVIDER_URL,
+                        settings.HTTP_TIMEOUT_S,
+                        "payments",
+                        "payment-provider",
+                    )
                 )
             yield
 

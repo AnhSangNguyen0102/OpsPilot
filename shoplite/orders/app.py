@@ -87,16 +87,20 @@ def create_app(deps: OrdersDeps | None = None) -> FastAPI:
                 app.state.deps = deps
             else:
                 settings = ShopliteSettings()
-                db = Database(settings.DATABASE_URL)
+                db = Database(settings.DATABASE_URL, "orders")
                 stack.push_async_callback(db.dispose)
                 app.state.faults.add_listener(db.apply_faults)
                 repo = PostgresOrderRepo(db)
                 await repo.init_schema()
                 inventory = await stack.enter_async_context(
-                    make_client(settings.INVENTORY_URL, settings.HTTP_TIMEOUT_S)
+                    make_client(
+                        settings.INVENTORY_URL, settings.HTTP_TIMEOUT_S, "orders", "inventory"
+                    )
                 )
                 payments = await stack.enter_async_context(
-                    make_client(settings.PAYMENTS_URL, settings.HTTP_TIMEOUT_S)
+                    make_client(
+                        settings.PAYMENTS_URL, settings.HTTP_TIMEOUT_S, "orders", "payments"
+                    )
                 )
                 app.state.deps = OrdersDeps(repo=repo, inventory=inventory, payments=payments)
             yield

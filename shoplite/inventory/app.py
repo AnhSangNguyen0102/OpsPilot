@@ -72,14 +72,18 @@ def create_app(deps: InventoryDeps | None = None) -> FastAPI:
                 app.state.deps = deps
             else:
                 settings = ShopliteSettings()
-                db = Database(settings.DATABASE_URL)
+                db = Database(settings.DATABASE_URL, "inventory")
                 stack.push_async_callback(db.dispose)
                 app.state.faults.add_listener(db.apply_faults)
                 repo = PostgresInventoryRepo(db)
                 await repo.init_schema()
-                redis = Redis.from_url(settings.REDIS_URL)
+                redis = Redis.from_url(
+                    settings.REDIS_URL,
+                    socket_timeout=settings.REDIS_TIMEOUT_S,
+                    socket_connect_timeout=settings.REDIS_TIMEOUT_S,
+                )
                 stack.push_async_callback(redis.aclose)
-                cache = RedisCatalogCache(redis, settings.CATALOG_CACHE_TTL_S)
+                cache = RedisCatalogCache(redis, settings.CATALOG_CACHE_TTL_S, "inventory")
                 app.state.deps = InventoryDeps(repo=repo, cache=cache)
             yield
 

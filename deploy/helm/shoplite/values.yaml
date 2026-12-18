@@ -53,6 +53,15 @@ services:
       requests: { cpu: 25m, memory: 64Mi }
       limits: { cpu: 250m, memory: 128Mi }
 
+# Sits between the services and Postgres / Redis / payment-mock so dependency faults
+# (latency, timeouts) can be injected through its API on port 8474 (task 2.2).
+toxiproxy:
+  enabled: true
+  image: ghcr.io/shopify/toxiproxy:2.12.0
+  resources:
+    requests: { cpu: 10m, memory: 16Mi }
+    limits: { cpu: 200m, memory: 64Mi }
+
 postgres:
   image: postgres:17-alpine
   user: shoplite
