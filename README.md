@@ -137,6 +137,7 @@ make check              # ruff + mypy + pytest
 Run the API locally:
 
 ```bash
+uv run alembic upgrade head           # creates the SQLite database in .opspilot/
 uv run uvicorn opspilot.api.main:app --reload
 curl http://127.0.0.1:8000/healthz   # {"status":"ok","env":"local"}
 ```

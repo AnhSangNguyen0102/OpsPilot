@@ -19,6 +19,14 @@ class Settings(BaseSettings):
     # When set, every Alertmanager webhook payload is also written here (task 2.5 samples).
     ALERT_CAPTURE_DIR: Path | None = None
 
+    # OpsPilot's own database (task 3.1). SQLite locally; in the cluster
+    # postgresql+psycopg://user:password@host:5432/opspilot. Create the tables with
+    # `uv run alembic upgrade head`.
+    DATABASE_URL: str = "sqlite:///.opspilot/opspilot.sqlite3"
+    # A firing alert whose fingerprint matches an open incident seen within this many
+    # minutes is folded into it instead of opening a new one (plan section 3.1, step 1).
+    DEDUPE_WINDOW_MIN: int = 15
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
