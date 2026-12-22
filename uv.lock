@@ -839,6 +839,7 @@ dependencies = [
     { name = "psycopg", extra = ["binary"] },
     { name = "pydantic" },
     { name = "pydantic-settings" },
+    { name = "pyyaml" },
     { name = "sqlalchemy" },
     { name = "uvicorn", extra = ["standard"] },
 ]
@@ -853,7 +854,6 @@ dev = [
     { name = "types-pyyaml" },
 ]
 faults = [
-    { name = "pyyaml" },
     { name = "typer" },
 ]
 shoplite = [
@@ -874,6 +874,7 @@ requires-dist = [
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.10" },
     { name = "pydantic", specifier = ">=2" },
     { name = "pydantic-settings" },
+    { name = "pyyaml", specifier = ">=6.0.4" },
     { name = "sqlalchemy", specifier = ">=2.1.10" },
     { name = "uvicorn", extras = ["standard"] },
 ]
@@ -887,10 +888,7 @@ dev = [
     { name = "ruff" },
     { name = "types-pyyaml", specifier = ">=6.0.12.20261217" },
 ]
-faults = [
-    { name = "pyyaml", specifier = ">=6.0.4" },
-    { name = "typer", specifier = ">=0.29.4" },
-]
+faults = [{ name = "typer", specifier = ">=0.29.4" }]
 shoplite = [
     { name = "asyncpg", specifier = ">=0.30" },
     { name = "prometheus-client", specifier = ">=0.21" },
