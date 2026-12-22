@@ -88,6 +88,7 @@ Locally OpsPilot runs on the host and k3d pods reach it as `host.k3d.internal`:
 
 ```powershell
 $env:ALERT_CAPTURE_DIR = ".opspilot/alerts"   # optional: keep every payload as a file
+uv run alembic upgrade head                   # once: incidents are stored in DATABASE_URL
 uv run uvicorn opspilot.api.main:app --host 0.0.0.0 --port 8080
 ```
 
