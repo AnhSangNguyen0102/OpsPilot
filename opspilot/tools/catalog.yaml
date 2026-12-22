@@ -1,0 +1,41 @@
+# What the agent may ask about (task 3.3). Tool arguments are checked against this file,
+# and render_catalog() puts it in the system prompt so the model uses valid names instead
+# of guessing label values.
+
+namespaces: [shoplite]
+
+services:
+  orders:
+    description: Takes orders. Reserves stock in inventory, charges through payments, stores the order in Postgres.
+    dependencies: [postgres, inventory, payments]
+  inventory:
+    description: Stock levels in Postgres, cached in Redis. A Redis failure falls back to Postgres.
+    dependencies: [postgres, redis]
+  payments:
+    description: Charges orders by calling the external payment provider.
+    dependencies: [payment-provider]
+  payment-mock:
+    description: Stand-in for the external payment provider (outside ShopLite's control).
+    dependencies: []
+
+dependencies:
+  postgres: PostgreSQL, through Toxiproxy. Outcome pool_timeout means no free connection in the SQLAlchemy pool.
+  redis: Redis cache of inventory, through Toxiproxy.
+  inventory: HTTP calls to the inventory service.
+  payments: HTTP calls to the payments service.
+  payment-provider: HTTP calls to the payment provider (payment-mock), through Toxiproxy.
+
+# Metrics behind the tools, for the model's understanding; it cannot query them directly.
+metrics:
+  http_requests_total: requests served, by service, route and status code
+  http_request_duration_seconds: request latency histogram, by service and route
+  dependency_requests_total: calls to a dependency, by service, target and outcome (ok, error, timeout, pool_timeout)
+  dependency_request_duration_seconds: latency histogram of dependency calls, by service and target
+  container_memory_working_set_bytes: memory of a container, compared with its limit
+  kube_pod_container_status_restarts_total: container restarts
+
+alerts:
+  ShopLiteHighErrorRate: share of 5xx responses of a service above 5 % for 1 minute
+  ShopLiteHighLatencyP95: p95 latency of a service above 800 ms for 2 minutes
+  ShopLitePodRestarting: a container restarted more than twice in 5 minutes
+  ShopLiteRolloutStuck: a Deployment keeps more pods than desired, or fewer available, for 3 minutes
