@@ -835,6 +835,7 @@ dependencies = [
     { name = "fastapi" },
     { name = "google-genai" },
     { name = "httpx" },
+    { name = "kubernetes" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pydantic" },
     { name = "pydantic-settings" },
@@ -852,7 +853,6 @@ dev = [
     { name = "types-pyyaml" },
 ]
 faults = [
-    { name = "kubernetes" },
     { name = "pyyaml" },
     { name = "typer" },
 ]
@@ -870,6 +870,7 @@ requires-dist = [
     { name = "fastapi" },
     { name = "google-genai", specifier = ">=3.9.0" },
     { name = "httpx" },
+    { name = "kubernetes", specifier = ">=37.0.3" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.10" },
     { name = "pydantic", specifier = ">=2" },
     { name = "pydantic-settings" },
@@ -887,7 +888,6 @@ dev = [
     { name = "types-pyyaml", specifier = ">=6.0.12.20261217" },
 ]
 faults = [
-    { name = "kubernetes", specifier = ">=37.0.3" },
     { name = "pyyaml", specifier = ">=6.0.4" },
     { name = "typer", specifier = ">=0.29.4" },
 ]
