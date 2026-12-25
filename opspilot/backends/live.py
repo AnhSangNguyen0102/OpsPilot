@@ -5,6 +5,7 @@ otherwise through the API server's service proxy with the current kubeconfig (Op
 the host next to k3d), so no port-forward is needed.
 """
 
+import json
 import math
 import re
 from collections import defaultdict
@@ -32,6 +33,10 @@ REVISION_ANNOTATION = "deployment.kubernetes.io/revision"
 # Set on a ReplicaSet that the Deployment reused for a later revision (a rollback, or the
 # same bad release applied again): its creationTimestamp is then the first rollout's.
 REVISION_HISTORY_ANNOTATION = "deployment.kubernetes.io/revision-history"
+# Loki passes results between its components as one gRPC message of at most 4 MiB, and a
+# larger one hangs the query instead of failing it. ShopLite tracebacks reach 15 KB a line:
+# 200 of them stay below the limit, 500 do not.
+LOG_PAGE_LINES = 200
 SCALED_UP = re.compile(r"Scaled up replica set (\S+)")
 # Container states that mean a pod cannot run, worth reporting even without an Event.
 FAILING_WAIT_REASONS = frozenset(
@@ -135,27 +140,43 @@ class LiveBackend:
     def query_logs(
         self, logql: str, start: datetime, end: datetime, limit: int = 100
     ) -> list[LogLine]:
-        data = self._get(
-            self._loki,
-            "Loki",
-            "/loki/api/v1/query_range",
-            {
-                "query": logql,
-                "start": int(start.timestamp() * 1e9),
-                "end": int(end.timestamp() * 1e9),
-                "limit": limit,
-                "direction": "backward",
-            },
-        )
-        lines = [
-            LogLine(
-                ts=datetime.fromtimestamp(int(ns) / 1e9, UTC),
-                labels=stream.get("stream", {}),
-                line=line,
+        """Read newest first, in pages of LOG_PAGE_LINES (see there), without duplicates."""
+        lines: list[LogLine] = []
+        seen: set[tuple[str, str, str]] = set()
+        start_ns, end_ns = int(start.timestamp() * 1e9), int(end.timestamp() * 1e9)
+        while len(lines) < limit:
+            page_size = min(LOG_PAGE_LINES, limit)
+            data = self._get(
+                self._loki,
+                "Loki",
+                "/loki/api/v1/query_range",
+                {
+                    "query": logql,
+                    "start": start_ns,
+                    "end": end_ns,
+                    "limit": page_size,
+                    "direction": "backward",
+                },
             )
-            for stream in data.get("result", [])
-            for ns, line in stream.get("values", [])
-        ]
+            page = [
+                (ns, stream.get("stream", {}), line)
+                for stream in data.get("result", [])
+                for ns, line in stream.get("values", [])
+            ]
+            fresh = 0
+            for ns, labels, line in page:
+                key = (ns, json.dumps(labels, sort_keys=True), line)
+                if key in seen:
+                    continue
+                seen.add(key)
+                fresh += 1
+                ts = datetime.fromtimestamp(int(ns) / 1e9, UTC)
+                lines.append(LogLine(ts=ts, labels=labels, line=line))
+            if len(page) < page_size or not fresh:
+                break
+            # `end` is exclusive: +1 ns reads the oldest timestamp again, so that lines
+            # sharing it are not lost at the page border; `seen` drops the repeats.
+            end_ns = min(int(ns) for ns, _, _ in page) + 1
         lines.sort(key=lambda entry: entry.ts, reverse=True)
         return lines[:limit]
 

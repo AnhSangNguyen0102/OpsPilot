@@ -110,6 +110,29 @@ def test_query_logs_merges_streams_newest_first() -> None:
     assert lines[1].labels == {"pod": "b"}
 
 
+def test_query_logs_pages_without_losing_or_repeating_lines() -> None:
+    """Large results are read in pages: Loki hangs on messages above 4 MiB."""
+    base = int(T0.timestamp()) * 10**9
+    # 450 lines, three per timestamp, so that page borders fall inside a timestamp.
+    stored = [(base + (i // 3) * 10**9, f"line {i}") for i in range(450)]
+    limits: list[int] = []
+
+    def loki(request: httpx.Request) -> httpx.Response:
+        params = request.url.params
+        limits.append(int(params["limit"]))
+        hits = [x for x in stored if int(params["start"]) <= x[0] < int(params["end"])]
+        hits = sorted(hits, reverse=True)[: limits[-1]]
+        values = [[str(ns), line] for ns, line in hits]
+        return _ok({"resultType": "streams", "result": [{"stream": {}, "values": values}]})
+
+    lines = _backend(loki=loki).query_logs("{}", T0, T0 + timedelta(hours=1), limit=1000)
+
+    assert sorted(line.line for line in lines) == sorted(line for _, line in stored)
+    assert max(limits) == 200
+    assert [x.ts for x in lines] == sorted((x.ts for x in lines), reverse=True)
+    assert len(_backend(loki=loki).query_logs("{}", T0, T0 + timedelta(hours=1), limit=250)) == 250
+
+
 def _container_status(**kw: Any) -> NS:
     base: dict[str, Any] = {
         "name": "inventory",
