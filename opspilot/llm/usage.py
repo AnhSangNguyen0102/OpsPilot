@@ -27,6 +27,7 @@ DEFAULT_PRICES: Mapping[str, ModelPrice] = {
     "gemini-helium": ModelPrice(input_per_mtok=1.50, output_per_mtok=7.50),
     "gemini-3.8-flash": ModelPrice(input_per_mtok=1.50, output_per_mtok=7.50),
     "gemini-2.5-flash-lite": ModelPrice(input_per_mtok=0.10, output_per_mtok=0.40),
+    "gemini-embedding-2": ModelPrice(input_per_mtok=0.20, output_per_mtok=0.0),
 }
 
 

@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     LLM_DB_PATH: str = ".opspilot/llm.sqlite3"
     LLM_CACHE_ENABLED: bool = True
     LLM_THINKING_LEVEL: ThinkingLevel | None = "low"
+    # Embeddings of the runbooks (task 4.4). After a change: uv run index-runbooks
+    EMBEDDING_MODEL: str = "gemini-embedding-2"
 
     # When set, every Alertmanager webhook payload is also written here (task 2.5 samples).
     ALERT_CAPTURE_DIR: Path | None = None

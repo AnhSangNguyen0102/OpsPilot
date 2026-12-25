@@ -16,9 +16,11 @@ dependencies = [
     "psycopg[binary]>=3.3.10",
     "kubernetes>=37.0.3",
     "pyyaml>=6.0.4",
+    "pgvector>=0.5.1",
 ]
 
 [project.scripts]
+index-runbooks = "opspilot.tools.runbook_store:main"
 # Needs the "faults" dependency group (uv sync --all-groups).
 faults = "faults.cli:main"
 

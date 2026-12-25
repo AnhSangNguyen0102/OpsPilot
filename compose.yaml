@@ -55,6 +55,16 @@ services:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
 
+  # OpsPilot's own database, not part of ShopLite: docker compose --profile opspilot up -d
+  opspilot-postgres:
+    image: pgvector/pgvector:pg17
+    profiles: ["opspilot"]
+    environment:
+      POSTGRES_USER: opspilot
+      POSTGRES_PASSWORD: opspilot-local
+      POSTGRES_DB: opspilot
+    ports: ["127.0.0.1:5433:5432"]
+
   payment-mock:
     <<: *shoplite
     command: ["uvicorn", "shoplite.payment_mock.app:app", "--host", "0.0.0.0", "--port", "8000"]

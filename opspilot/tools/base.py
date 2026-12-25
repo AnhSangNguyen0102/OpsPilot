@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict
 
 from opspilot.backends.base import TelemetryBackend
 from opspilot.tools.catalog import Catalog, load_catalog
-from opspilot.tools.runbook_index import RunbookIndex, default_index
+from opspilot.tools.runbook_index import RunbookSearch, default_index
 
 JsonObject = dict[str, Any]
 
@@ -34,7 +34,7 @@ class ToolArgs(BaseModel):
 class ToolContext:
     backend: TelemetryBackend
     catalog: Catalog = field(default_factory=load_catalog)
-    runbooks: RunbookIndex = field(default_factory=default_index)
+    runbooks: RunbookSearch = field(default_factory=default_index)
 
     def now(self) -> datetime:
         return self.backend.now()

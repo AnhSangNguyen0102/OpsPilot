@@ -1,8 +1,8 @@
-"""Index of the runbooks the agent can search (search_runbooks).
+"""Runbook sections, and a keyword index over them.
 
-For now a TF-IDF index over docs/runbooks/*.md, chunked by `##` heading, built in memory.
-Task 4.4 replaces the scoring with embeddings in pgvector; the tool's arguments and result
-stay the same.
+docs/runbooks/*.md is chunked by `##` heading. The TF-IDF index here needs no database and
+no API key: it serves tests and setups without embeddings. The embedding search is in
+runbook_store.
 """
 
 import math
@@ -11,6 +11,7 @@ from collections import Counter
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
+from typing import Protocol
 
 RUNBOOK_DIR = Path(__file__).parents[2] / "docs" / "runbooks"
 _TOKEN = re.compile(r"[a-z0-9]+")
@@ -51,6 +52,20 @@ def chunk_markdown(markdown: str, fallback_title: str) -> list[Chunk]:
     return chunks
 
 
+def load_chunks(directory: Path) -> list[Chunk]:
+    chunks = []
+    for path in sorted(directory.glob("*.md")):
+        if path.name.lower() != "readme.md":
+            chunks += chunk_markdown(path.read_text(encoding="utf-8"), path.stem)
+    return chunks
+
+
+class RunbookSearch(Protocol):
+    def search(self, query: str, top_k: int) -> list[tuple[Chunk, float]]:
+        """Best sections first, with a similarity of at most 1."""
+        ...
+
+
 class RunbookIndex:
     def __init__(self, chunks: list[Chunk]) -> None:
         self.chunks = chunks
@@ -62,11 +77,7 @@ class RunbookIndex:
 
     @classmethod
     def from_dir(cls, directory: Path) -> "RunbookIndex":
-        chunks = []
-        for path in sorted(directory.glob("*.md")):
-            if path.name.lower() != "readme.md":
-                chunks += chunk_markdown(path.read_text(encoding="utf-8"), path.stem)
-        return cls(chunks)
+        return cls(load_chunks(directory))
 
     def _weigh(self, counts: Counter[str]) -> dict[str, float]:
         vector = {t: c * self._idf.get(t, 0.0) for t, c in counts.items()}
