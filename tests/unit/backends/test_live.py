@@ -376,3 +376,29 @@ def test_reused_replica_set_without_event_falls_back_to_managed_fields() -> None
 
     # A scale-down touches a ReplicaSet too, but only a reused one is dated that way.
     assert [(d.revision, d.ts) for d in history] == [(13, T0 + timedelta(minutes=9))]
+
+
+def test_previous_release_is_found_after_a_rollback_renumbered_it() -> None:
+    """Good release 18 became 20 on rollback; 19 must be compared with it, not with 15."""
+    backend = _backend()
+    deployment = NS(
+        metadata=NS(name="orders", annotations={"deployment.kubernetes.io/revision": "20"}),
+        spec=NS(replicas=1),
+    )
+    replica_sets = [
+        _replica_set("orders", 15, "shoplite:other", T0, 0, memory="64Mi", history="9,13"),
+        _replica_set("orders", 19, "shoplite:bad", T0, 0, history="7,11,17"),
+        _replica_set("orders", 20, "shoplite:good", T0, 1, history="6,8,10,12,14,16,18"),
+    ]
+    backend._apps = NS(  # type: ignore[assignment]
+        list_namespaced_deployment=lambda ns, **kw: NS(items=[deployment]),
+        list_namespaced_replica_set=lambda ns, **kw: NS(items=replica_sets),
+    )
+    backend._core = NS(list_namespaced_event=lambda ns, **kw: NS(items=[]))  # type: ignore[assignment]
+
+    by_revision = {d.revision: d for d in backend.deploy_history("shoplite", since=T0)}
+
+    bad, rollback = by_revision[19], by_revision[20]
+    assert (bad.previous_revision, bad.previous_image) == (18, "shoplite:good")
+    assert bad.previous_memory_limit == "128Mi"
+    assert (rollback.previous_revision, rollback.previous_image) == (19, "shoplite:bad")

@@ -8,7 +8,7 @@ AI Incident Copilot cho hệ thống chạy trên Kubernetes — kế hoạch ng
 
 > **Điểm nhấn kỹ thuật:** (1) kiểm chứng bằng chứng theo số liệu — verifier chuẩn hóa đơn vị và so khớp sai số ±1%; (2) đánh giá tái lập hoàn toàn bằng Snapshot Record & Replay có đồng hồ đóng băng; (3) thực nghiệm định lượng — ablation công cụ có tham số vs PromQL tự do, so sánh mô hình, phân tích ca sai.
 
-_Dự án 1/2 · Người đọc: AnhSangNguyen0102 · Lập: 13/12/2026 · Cập nhật: 16/12/2026 (gộp bản mở rộng + điều chỉnh theo tiến độ tuần 0)_
+_Dự án 1/2 · Người đọc: AnhSangNguyen0102 · Lập: 13/12/2026 · Cập nhật: 22/12/2026 (gộp bản mở rộng + điều chỉnh theo tiến độ tuần 0–3)_
 
 **Ký hiệu trạng thái:** ✅ xong · 🔄 đang làm · ⬜ chưa làm
 
@@ -16,14 +16,15 @@ _Dự án 1/2 · Người đọc: AnhSangNguyen0102 · Lập: 13/12/2026 · Cậ
 
 ## 0. Tiến độ hiện tại và điều chỉnh so với bản gốc
 
-### Tiến độ (18/12/2026)
+### Tiến độ (22/12/2026)
 
 | Tuần | Nội dung | Trạng thái |
 |---|---|---|
 | 0 | Nền tảng, Azure, OIDC, lớp LLM; nghiên cứu R1, R2; ADR 0001 | ✅ 0.1–0.5 xong, đã merge vào `main` |
 | 1 | ShopLite + observability | ✅ 1.1–1.4 xong; cụm đo được 3,2 GiB RAM (xem `deploy/observability/README.md`) |
 | 2 | Fault injection, tải nền, cảnh báo | ✅ 2.1–2.6 xong (`faults/README.md`, `loadtest/README.md`, mục Alerts trong `deploy/observability/README.md`) |
-| 3–8 | Còn lại | ⬜ |
+| 3 | Khung OpsPilot, 7 tool chỉ đọc | ✅ 3.1–3.4 xong; ADR 0002, 0003 (nhánh `feat/incident-store` → `feat/live-backend` → `feat/read-only-tools`) |
+| 4–8 | Còn lại | ⬜ |
 
 ### Những điểm đã thay đổi so với kế hoạch ban đầu
 
@@ -42,6 +43,13 @@ Các thay đổi dưới đây đến từ kết quả thực tế của tuần 
 | Cảnh báo & webhook (2.5) | 3 rule; "endpoint nhận thử" | Thêm rule thứ 4 `ShopLiteRolloutStuck`: release lỗi (sai tag, limit thấp) với 1 replica giữ pod cũ nên golden signals không đổi. Endpoint nhận là `opspilot/api/alerts.py` (Pydantic, trả 202, ghi payload ra `ALERT_CAPTURE_DIR`); OpsPilot chạy trên host, k3d gọi qua `host.k3d.internal:8080`. Payload mẫu ở `tests/fixtures/alertmanager/` | Tuần 3 thêm dedupe + hàng đợi vào endpoint này; tuần 7 đổi URL webhook sang service trong cụm |
 | Tải nền & ca nhiễu (2.6) | `locust --tags spike` | Locust chạy trong cụm (namespace `loadtest`, `kubectl apply -k loadtest`); spike là kịch bản `load_spike` của CLI `faults` (Job +24 user trong 2 phút). Spike ×5 không vượt ngưỡng p95 800 ms (đỉnh 643 ms) nên không tạo cảnh báo | Câu hỏi mở cho tuần 5: ca `false_alarm` cần một cảnh báo để điều tra — tăng spike, hạ ngưỡng riêng, hay dựng payload cảnh báo khi record |
 | Mẫu báo cáo sự cố | `docs/research/` | [`docs/templates/incident-report.md`](templates/incident-report.md) | Task 4.2 chuyển mẫu này thành schema Pydantic |
+| CSDL OpsPilot (3.1) | Postgres + pgvector | SQLAlchemy 2 + Alembic, cùng schema cho **SQLite** (mặc định local và test, `DATABASE_URL=sqlite:///.opspilot/opspilot.sqlite3`) và PostgreSQL (JSONB; đã chạy migration + dedupe trên `postgres:17`). Thêm bảng thứ 5 `incident_alerts` (khóa chính = sha256(fingerprint\|startsAt)) để dedupe an toàn khi Alertmanager gửi trùng đồng thời | Tuần 4 (pgvector) và tuần 7 dùng Postgres; migration chạy bằng `uv run alembic upgrade head` |
+| Dedupe & hàng đợi (3.1) | Băm fingerprint + startsAt; incident mở trong 15 phút → cập nhật; đẩy job arq | Cùng một đợt cảnh báo (cùng khóa) luôn gộp vào incident cũ, kể cả sau 15 phút (Alertmanager gửi lại mỗi `repeat_interval`); đợt mới cùng fingerprint gộp nếu incident chưa đóng và được thấy trong 15 phút (`DEDUPE_WINDOW_MIN`). Alert `resolved` chỉ cập nhật incident. Hàng đợi là `InvestigationQueue` (Protocol); hiện chỉ ghi log | Task 4.1 thay `LoggingQueue` bằng arq |
+| Truy cập telemetry (3.2) | `LiveBackend` gọi Prometheus/Loki | Khi `PROMETHEUS_URL`/`LOKI_URL` trống, đi qua service proxy của API server (kubeconfig hiện tại), giống CLI `faults`; transport chung chuyển sang `opspilot/kube.py`. `kubernetes`, `pyyaml` thành dependency chính | Tuần 7 đặt URL trong cụm |
+| `TelemetryBackend` (3.2) | `k8s_events`, `deploy_history` trả sự kiện thô | `k8s_events` gộp Warning event + lỗi container đọc từ pod status (`OOMKilled`, `CrashLoopBackOff`, `ImagePullBackOff`). `deploy_history` luôn kèm revision hiện tại (thấy được `replicas=0`) và so với revision trước (image, env, memory limit). ReplicaSet bị dùng lại (tiêm lại cùng lỗi, rollback) giữ `creationTimestamp` cũ nên thời điểm rollout lấy từ event `ScalingReplicaSet`, dự phòng bằng `managedFields` | Snapshot tuần 5 ghi lại đầu ra của các hàm này |
+| 7 tool (3.3) | Một số tool trả list | Mọi tool trả **object JSON** (function response của Gemini phải là object), giá trị làm tròn 2 chữ số, có `note` khi không có dữ liệu. Thêm trường so với bảng 3.5: `requests`, `p95_peak_ms` (golden signals); `mem_peak_mib`, `restart_count`, `ready_containers` (pod resources; `cpu_pct` là % của CPU limit); `calls`, `timeout_count`, `baseline_p95_ms` (dependency); log gom thành mẫu đã che số/ID, trả `request_id` thay cho `trace_id`; `get_recent_deploys` trả `rollouts` (kèm `other_changes`: env, memory limit) và `current`. Không có `tools/deploys.py` riêng: `get_recent_deploys` nằm trong `tools/k8s.py` | Verifier (4.3) tra theo tên trường của các object này |
+| `search_runbooks` (3.3) | Embedding + pgvector | Tạm dùng TF-IDF trong bộ nhớ trên `docs/runbooks/*.md` (chunk theo `##`); cùng tham số và kết quả | Task 4.4 thay bằng embedding + pgvector |
+| Ghi vết tool (3.4) | Bảng `tool_calls` | `ToolRunner` kiểm tham số (Pydantic, `extra="forbid"`, giá trị theo `catalog.yaml`), chạy với timeout 15 s, ghi mọi lần gọi kể cả lỗi; lỗi/timeout trả lại cho mô hình dưới dạng `{"error": ...}` | Agent loop (4.1) gọi tool qua `ToolRunner` |
 
 ### Việc tồn đọng từ tuần 0
 
@@ -115,8 +123,8 @@ Mỗi chủ đề kết thúc bằng một **đầu ra cụ thể** lưu trong `
 | R5 | PromQL & LogQL | `rate()`, `increase()`, `histogram_quantile()`; lọc label + JSON parser trong LogQL; chuỗi thời gian rỗng | Prometheus Querying, Grafana Loki LogQL | File template truy vấn đã kiểm thử | 1–3 | ⬜ |
 | R6 | Fault injection không privileged | Lỗi tầng ứng dụng, mạng (Toxiproxy), K8s; reset sạch trong 1 lệnh? | Toxiproxy README; Principles of Chaos Engineering | Catalog lỗi + lệnh inject/reset | 2 | ⬜ |
 | R7 | Alerting & dedupe | Alert rule tránh báo giả (`for`, ngưỡng tương đối/tuyệt đối); cấu trúc webhook và `fingerprint`? | Prometheus alerting rules, Alertmanager | File rules + payload webhook mẫu | 2 | ⬜ |
-| R8 | Agent loop & tool calling | Vòng lặp có giới hạn bước/timeout/token; xử lý tool lỗi; ép output Pydantic | Gemini function calling; Anthropic "Building effective agents" | ADR 0002: tự viết agent loop vs framework | 3 | ⬜ |
-| R9 | Thiết kế tool cho LLM | Tool có tham số vs PromQL tự do; vai trò mô tả tool và catalog trong giảm lỗi cú pháp | OpenRCA; tài liệu tool use | Giả thuyết ablation + `catalog.yaml`; ADR 0003 | 3 | ⬜ |
+| R8 | Agent loop & tool calling | Vòng lặp có giới hạn bước/timeout/token; xử lý tool lỗi; ép output Pydantic | Gemini function calling; Anthropic "Building effective agents" | [ADR 0002](adr/0002-own-agent-loop-instead-of-a-framework.md): tự viết agent loop vs framework | 3 | ✅ |
+| R9 | Thiết kế tool cho LLM | Tool có tham số vs PromQL tự do; vai trò mô tả tool và catalog trong giảm lỗi cú pháp | OpenRCA; tài liệu tool use | Giả thuyết ablation + `opspilot/tools/catalog.yaml`; [ADR 0003](adr/0003-parameterised-tools-instead-of-free-promql.md) | 3 | ✅ |
 | R10 | Grounding & evidence verifier | Kiểm chứng số LLM trích dẫn với dữ liệu từ tool; chuẩn hóa đơn vị (s↔ms, ratio↔%, bytes↔MiB) | Pydantic validators; bài viết về LLM grounding | Thiết kế `EvidenceItem` + verifier; ADR 0005 | 4 | ⬜ |
 | R11 | RAG cho runbook | Chunk Markdown theo heading, chọn embedding, cosine trên pgvector; khi nào RAG thực sự giúp? | pgvector; Gemini embedding | 8–10 runbook + script đo recall | 4 | ⬜ |
 | R12 | Đánh giá tái lập (snapshot) | State snapshot vs cache kết quả gọi hàm; đóng băng đồng hồ; chia dev/test không rò rỉ | Cloud-OpsBench (State Snapshot Paradigm) | Đặc tả định dạng snapshot SQLite; ADR 0004 | 5 | ⬜ |
@@ -176,13 +184,16 @@ OpsPilot/
 │   ├── inventory/            # tồn kho (PostgreSQL + Redis cache)
 │   └── common/               # metrics.py, logging.py, faults.py (feature flags)
 ├── opspilot/
-│   ├── api/                  # main.py ✅ (healthz) · alerts.py, incidents.py, approvals.py
+│   ├── api/                  # main.py ✅ alerts.py ✅ (webhook + dedupe) · incidents.py, approvals.py
 │   ├── agent/                # loop.py, prompts.py, schema.py, verifier.py
-│   ├── tools/                # metrics.py, logs.py, k8s.py, deploys.py, runbooks.py, catalog.yaml
-│   ├── backends/             # base.py (Protocol), live.py, snapshot.py
+│   ├── tools/ ✅             # metrics.py, logs.py, k8s.py, runbooks.py, catalog.yaml, registry.py, runner.py
+│   ├── backends/             # base.py ✅ (Protocol), live.py ✅ · snapshot.py
+│   ├── db/ ✅                # models.py, session.py, migrations/ (Alembic)
 │   ├── executor/             # actions.py, allowlist.py, audit.py   ← nơi DUY NHẤT có quyền ghi
 │   ├── llm/                  # schemas.py ✅ gemini.py ✅ client.py ✅ cache.py ✅ usage.py ✅ · redact.py
 │   ├── config.py ✅          # Settings (pydantic-settings)
+│   ├── incidents.py ✅       # alert → incident, dedupe
+│   ├── kube.py ✅            # Kubernetes client + service proxy (dùng chung với faults)
 │   └── worker.py             # arq worker
 ├── faults/                   # catalog.yaml, inject.py, reset.py (typer CLI)
 ├── eval/                     # record.py, replay.py, score.py, report.py, labels/, snapshots/
@@ -192,7 +203,7 @@ OpsPilot/
 │   │   └── github-oidc/ ✅    # managed identity + federated credential cho CI (giữ lâu dài)
 │   ├── helm/ · k8s/ (RBAC) · prometheus-rules/
 ├── docs/                     # research/ ✅ adr/ ✅ templates/ ✅ runbooks/ · results/
-└── tests/                    # unit/ ✅ (api, llm) · integration/
+└── tests/                    # unit/ ✅ · integration/ ✅ (OPSPILOT_LIVE_TESTS=1, cần k3d)
 ```
 
 Snapshot `.sqlite` lớn lưu ngoài git (hoặc Git LFS); chỉ `eval/labels/*.yaml` và một vài snapshot mẫu nhỏ được commit.
@@ -342,16 +353,16 @@ Mỗi dòng là một đơn vị công việc làm trong một buổi (2–4 gi�
 | 2.5 | Alert rules (error rate > 5%, p95 > 800 ms, pod restart > 2 trong 5 phút; có `for:` chống báo giả) + Alertmanager webhook tới endpoint nhận thử | Prometheus rules YAML | Tiêm lỗi → webhook JSON đến trong 1–2 phút; lưu payload mẫu | 2 | ✅ |
 | 2.6 | `loadtest/locustfile.py`: tải nền 5–10 RPS + spike ×5 cho ca nhiễu | locust | Locust chạy ổn định 15 phút không làm sập cụm k3d | 1 | ✅ |
 
-### Tuần 3 — Khung OpsPilot và 7 công cụ chỉ đọc (11 giờ)
+### Tuần 3 — Khung OpsPilot và 7 công cụ chỉ đọc (11 giờ) ✅
 
 | Mã | Công việc | Module / công cụ | Tiêu chí hoàn thành | Giờ | Trạng thái |
 |---|---|---|---|---|---|
-| 3.1 | Alembic migration (`incidents`, `tool_calls`, `approvals`, `audit_logs`); API `POST /api/v1/alerts/webhook` dedupe theo fingerprint, trả 202 | fastapi, sqlalchemy, alembic | Bắn cùng 1 payload 5 lần chỉ tạo 1 incident | 3 | ⬜ |
-| 3.2 | `backends/base.py` (Protocol) + `LiveBackend` gọi Prometheus `/api/v1/query_range`, Loki và Kubernetes API | backends/live.py, httpx | Integration test truy vấn metric, log, K8s events thật từ k3d | 3 | ⬜ |
-| 3.3 | 7 tool có tham số (mục 3.5) + `tools/catalog.yaml` (service, metric chuẩn) đưa vào system prompt | tools/*.py, catalog.yaml | Unit test từng tool với dữ liệu giả lập, kể cả dữ liệu rỗng và timeout | 4 | ⬜ |
-| 3.4 | Ghi vết mọi lần gọi tool vào `tool_calls` (`tool_call_id`, tên, tham số JSON, payload, thời gian) | sqlalchemy | Truy vấn DB thấy đủ dấu vết mọi lượt gọi gắn với `incident_id` | 1 | ⬜ |
+| 3.1 | Alembic migration (`incidents`, `tool_calls`, `approvals`, `audit_logs`); API `POST /api/v1/alerts/webhook` dedupe theo fingerprint, trả 202 | fastapi, sqlalchemy, alembic | Bắn cùng 1 payload 5 lần chỉ tạo 1 incident | 3 | ✅ |
+| 3.2 | `backends/base.py` (Protocol) + `LiveBackend` gọi Prometheus `/api/v1/query_range`, Loki và Kubernetes API | backends/live.py, httpx | Integration test truy vấn metric, log, K8s events thật từ k3d | 3 | ✅ |
+| 3.3 | 7 tool có tham số (mục 3.5) + `tools/catalog.yaml` (service, metric chuẩn) đưa vào system prompt | tools/*.py, catalog.yaml | Unit test từng tool với dữ liệu giả lập, kể cả dữ liệu rỗng và timeout | 4 | ✅ |
+| 3.4 | Ghi vết mọi lần gọi tool vào `tool_calls` (`tool_call_id`, tên, tham số JSON, payload, thời gian) | sqlalchemy | Truy vấn DB thấy đủ dấu vết mọi lượt gọi gắn với `incident_id` | 1 | ✅ |
 
-Kèm ADR 0002 (tự viết agent loop vs framework) và ADR 0003 (tool có tham số vs PromQL tự do).
+Kèm [ADR 0002](adr/0002-own-agent-loop-instead-of-a-framework.md) (tự viết agent loop vs framework) và [ADR 0003](adr/0003-parameterised-tools-instead-of-free-promql.md) (tool có tham số vs PromQL tự do).
 
 ### Tuần 4 — Agent loop, evidence verifier và runbook RAG (11 giờ)
 
