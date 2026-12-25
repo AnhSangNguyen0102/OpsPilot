@@ -1,8 +1,8 @@
 """Tables of OpsPilot's database.
 
 The schema is written once for both engines: SQLite (local runs and tests) and PostgreSQL
-(the cluster, where week 4 adds pgvector). JSON columns become JSONB on PostgreSQL. Every
-timestamp is stored and returned in UTC.
+(the cluster, with the pgvector extension). JSON columns become JSONB on PostgreSQL, embeddings
+become vector columns. Every timestamp is stored and returned in UTC.
 
 Change a table here, then add a migration: `uv run alembic revision --autogenerate -m "..."`.
 """
@@ -11,11 +11,14 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any, ClassVar
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import JSON, DateTime, Dialect, ForeignKey, Integer, String, Text, TypeDecorator
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 JsonObject = dict[str, Any]
+# Length of runbook_chunks.embedding; changing it needs a migration.
+EMBEDDING_DIM = 768
 
 
 class UTCDateTime(TypeDecorator[datetime]):
@@ -124,6 +127,22 @@ class ToolCall(Base):
     duration_ms: Mapped[float]
 
     incident: Mapped[Incident] = relationship(back_populates="tool_calls")
+
+
+class RunbookChunk(Base):
+    """One section of a runbook and its embedding (tools/runbook_store.py)."""
+
+    __tablename__ = "runbook_chunks"
+
+    # Hash of model, title, section and text: edited text becomes a new row.
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    doc_title: Mapped[str] = mapped_column(String(200))
+    section: Mapped[str] = mapped_column(String(200))
+    text: Mapped[str] = mapped_column(Text)
+    embedding_model: Mapped[str] = mapped_column(String(100))
+    embedding: Mapped[list[float]] = mapped_column(
+        JSON().with_variant(Vector(EMBEDDING_DIM), "postgresql")
+    )
 
 
 class Approval(Base):
