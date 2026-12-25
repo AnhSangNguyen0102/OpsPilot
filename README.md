@@ -106,9 +106,12 @@ Results will be published here, including the cases it gets wrong.
 
 ```text
 opspilot/          the copilot
-  api/             FastAPI app (health check today; alerts, incidents, approvals later)
+  api/             FastAPI app (Alertmanager webhook, health check; approvals later)
   llm/             LLM client: provider interface, Gemini provider, usage log, cache
-  agent/ tools/ backends/ executor/   planned
+  agent/           investigation loop, report schema, evidence verifier
+  tools/ backends/ seven read-only tools over Prometheus, Loki and Kubernetes
+  worker.py        arq worker that investigates new incidents
+  executor/        planned
 shoplite/          demo services used to create incidents (planned)
 faults/            fault injection CLI (planned)
 eval/              record, replay and scoring (planned)
@@ -140,6 +143,16 @@ Run the API locally:
 uv run alembic upgrade head           # creates the SQLite database in .opspilot/
 uv run uvicorn opspilot.api.main:app --reload
 curl http://127.0.0.1:8000/healthz   # {"status":"ok","env":"local"}
+```
+
+Let new incidents be investigated (needs `GEMINI_API_KEY` in `.env` and the k3d cluster):
+
+```bash
+docker compose --profile opspilot up -d opspilot-redis   # job queue on port 6380
+uv run index-runbooks                                    # embeddings for search_runbooks
+# add REDIS_URL=redis://127.0.0.1:6380/0 to .env, restart the API, then:
+uv run arq opspilot.worker.WorkerSettings
+uv run investigate <incident_id>      # or: one incident by hand, prints the report
 ```
 
 The tests use fakes, so they run without an API key or cloud access. To try the Azure infrastructure, see [deploy/terraform/README.md](deploy/terraform/README.md).

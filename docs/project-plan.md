@@ -16,7 +16,7 @@ _Dự án 1/2 · Người đọc: AnhSangNguyen0102 · Lập: 13/12/2026 · Cậ
 
 ## 0. Tiến độ hiện tại và điều chỉnh so với bản gốc
 
-### Tiến độ (22/12/2026)
+### Tiến độ (25/12/2026)
 
 | Tuần | Nội dung | Trạng thái |
 |---|---|---|
@@ -24,7 +24,8 @@ _Dự án 1/2 · Người đọc: AnhSangNguyen0102 · Lập: 13/12/2026 · Cậ
 | 1 | ShopLite + observability | ✅ 1.1–1.4 xong; cụm đo được 3,2 GiB RAM (xem `deploy/observability/README.md`) |
 | 2 | Fault injection, tải nền, cảnh báo | ✅ 2.1–2.6 xong (`faults/README.md`, `loadtest/README.md`, mục Alerts trong `deploy/observability/README.md`) |
 | 3 | Khung OpsPilot, 7 tool chỉ đọc | ✅ 3.1–3.4 xong; ADR 0002, 0003 (nhánh `feat/incident-store` → `feat/live-backend` → `feat/read-only-tools`) |
-| 4–8 | Còn lại | ⬜ |
+| 4 | Agent loop, verifier, runbook RAG | ✅ 4.0–4.4 xong; ADR 0005 |
+| 5–8 | Còn lại | ⬜ |
 
 ### Những điểm đã thay đổi so với kế hoạch ban đầu
 
@@ -50,10 +51,16 @@ Các thay đổi dưới đây đến từ kết quả thực tế của tuần 
 | 7 tool (3.3) | Một số tool trả list | Mọi tool trả **object JSON** (function response của Gemini phải là object), giá trị làm tròn 2 chữ số, có `note` khi không có dữ liệu. Thêm trường so với bảng 3.5: `requests`, `p95_peak_ms` (golden signals); `mem_peak_mib`, `restart_count`, `ready_containers` (pod resources; `cpu_pct` là % của CPU limit); `calls`, `timeout_count`, `baseline_p95_ms` (dependency); log gom thành mẫu đã che số/ID, trả `request_id` thay cho `trace_id`; `get_recent_deploys` trả `rollouts` (kèm `other_changes`: env, memory limit) và `current`. Không có `tools/deploys.py` riêng: `get_recent_deploys` nằm trong `tools/k8s.py` | Verifier (4.3) tra theo tên trường của các object này |
 | `search_runbooks` (3.3) | Embedding + pgvector | Tạm dùng TF-IDF trong bộ nhớ trên `docs/runbooks/*.md` (chunk theo `##`); cùng tham số và kết quả | Task 4.4 thay bằng embedding + pgvector |
 | Ghi vết tool (3.4) | Bảng `tool_calls` | `ToolRunner` kiểm tham số (Pydantic, `extra="forbid"`, giá trị theo `catalog.yaml`), chạy với timeout 15 s, ghi mọi lần gọi kể cả lỗi; lỗi/timeout trả lại cho mô hình dưới dạng `{"error": ...}` | Agent loop (4.1) gọi tool qua `ToolRunner` |
+| Lớp LLM (4.0) | Function calling + structured output | Hai thứ dùng chung trong một request: model gọi tool hoặc trả báo cáo theo JSON schema. Lỗi 503/429/timeout được thử lại tối đa 2 lần (chờ 1 s, 3 s), mỗi lần thử tối đa 15 s vì `gemini-helium` có lúc treo gần 1 phút; mọi lần thử đều ghi usage log. `LLM_THINKING_LEVEL=low` | — |
+| Agent loop (4.1) | Dừng khi chạm trần | Dừng **trước** trần: chừa 20 s và đủ token cho lần gọi cuối, nên báo cáo vẫn nằm trong 60 s / 25.000 token (tính tổng input + output của mọi lần gọi). Model thấy ID ngắn `T1`, `T2`… thay cho `tc_…` để replay trúng cache; báo cáo lưu ID thật. Thêm bảng `investigations`. Chạy tay: `uv run investigate <incident_id>` | Tuần 5–6 đọc `investigations` để chấm điểm |
+| Hàng đợi arq (4.1) | Webhook đẩy job arq | `REDIS_URL` trống → chỉ lưu incident. Redis chết lúc cảnh báo đến → webhook vẫn trả 202, worker quét lại incident `open` trong 1 giờ gần nhất mỗi phút. arq cần `redis<6` nên client Redis hạ từ 8.2 xuống 5.3 (dùng chung lock với ShopLite) | Tuần 7 triển khai worker + Redis |
+| Schema báo cáo (4.2) | `action_params: dict` | Kiểu chặt `{replicas: 1–5, revision}`; `component` và `target_deployment` phải có trong catalog; `is_false_alarm` phải khớp nhóm của giả thuyết 1. `hypotheses` chỉ rỗng khi điều tra thất bại (có `error`) | Executor (7.1) vẫn tự kiểm tra lại |
+| Verifier (4.3) | Chỉ so số | So cả chuỗi và cờ đúng/sai; độ tin cậy nhân với tỷ lệ bằng chứng `VERIFIED`; không đổi thứ hạng giả thuyết | Chỉ số "evidence verification rate" tính từ `investigations.verification` |
+| Runbook RAG (4.4) | pgvector | `gemini-embedding-2`, 768 chiều, bảng `runbook_chunks`; Postgres dùng pgvector, SQLite so cosine trong Python. Nạp bằng `uv run index-runbooks`; chưa nạp hoặc không có API key → TF-IDF. Postgres + Redis local: `docker compose --profile opspilot up -d opspilot-postgres opspilot-redis` | Image Postgres tuần 7 phải có pgvector |
 
 ### Việc tồn đọng từ tuần 0
 
-- [ ] Chạy thử `LLMClient` với `GEMINI_API_KEY` thật một lần (chưa gọi API thật; mọi test dùng fake). Làm trước task 4.1.
+- [x] Chạy thử `LLMClient` với `GEMINI_API_KEY` thật (25/12/2026).
 - [ ] Giới hạn environment `azure-dev` trên GitHub chỉ cho nhánh `main` (deployment branch policy). Làm trước task 7.4.
 - [ ] `azure/login@v2` đang chạy trên Node 20 (đã deprecated): nâng phiên bản khi có bản mới. Làm ở task 7.4.
 - [ ] Terraform state đang để local: chuyển sang remote backend (Azure Storage) cùng lúc với CI deploy ở task 7.4.
@@ -96,7 +103,7 @@ Python đảm nhận toàn bộ logic: ứng dụng mục tiêu, agent, công c�
 | Nhóm | Thư viện | Vai trò | Trạng thái |
 |---|---|---|---|
 | Web/API | fastapi, uvicorn, pydantic v2, pydantic-settings, httpx | Service ShopLite, API OpsPilot, gọi Prometheus/Loki/Toxiproxy | ✅ đã có trong `pyproject.toml` |
-| LLM | google-genai qua lớp `LLMProvider` riêng; tùy chọn pydantic-ai | Function calling, structured output, log token/chi phí, cache | ✅ provider + cache + usage; ⬜ tool calling |
+| LLM | google-genai qua lớp `LLMProvider` riêng; tùy chọn pydantic-ai | Function calling, structured output, log token/chi phí, cache | ✅ |
 | Quan sát | prometheus-client, structlog, opentelemetry-sdk, opentelemetry-instrumentation-fastapi | `/metrics`, log JSON có `service`/`request_id`/`trace_id` | ⬜ tuần 1 |
 | Dữ liệu | sqlalchemy 2, alembic, psycopg, redis, pgvector | Bảng `incidents`, `tool_calls`, `approvals`, `audit_logs`; embedding runbook | ⬜ tuần 3–4 |
 | Job nền | arq (ưu tiên, async thuần) hoặc celery | Trả HTTP 202 ngay khi nhận webhook, điều tra chạy nền 15–60 s | ⬜ tuần 3–4 |
@@ -125,8 +132,8 @@ Mỗi chủ đề kết thúc bằng một **đầu ra cụ thể** lưu trong `
 | R7 | Alerting & dedupe | Alert rule tránh báo giả (`for`, ngưỡng tương đối/tuyệt đối); cấu trúc webhook và `fingerprint`? | Prometheus alerting rules, Alertmanager | File rules + payload webhook mẫu | 2 | ⬜ |
 | R8 | Agent loop & tool calling | Vòng lặp có giới hạn bước/timeout/token; xử lý tool lỗi; ép output Pydantic | Gemini function calling; Anthropic "Building effective agents" | [ADR 0002](adr/0002-own-agent-loop-instead-of-a-framework.md): tự viết agent loop vs framework | 3 | ✅ |
 | R9 | Thiết kế tool cho LLM | Tool có tham số vs PromQL tự do; vai trò mô tả tool và catalog trong giảm lỗi cú pháp | OpenRCA; tài liệu tool use | Giả thuyết ablation + `opspilot/tools/catalog.yaml`; [ADR 0003](adr/0003-parameterised-tools-instead-of-free-promql.md) | 3 | ✅ |
-| R10 | Grounding & evidence verifier | Kiểm chứng số LLM trích dẫn với dữ liệu từ tool; chuẩn hóa đơn vị (s↔ms, ratio↔%, bytes↔MiB) | Pydantic validators; bài viết về LLM grounding | Thiết kế `EvidenceItem` + verifier; ADR 0005 | 4 | ⬜ |
-| R11 | RAG cho runbook | Chunk Markdown theo heading, chọn embedding, cosine trên pgvector; khi nào RAG thực sự giúp? | pgvector; Gemini embedding | 8–10 runbook + script đo recall | 4 | ⬜ |
+| R10 | Grounding & evidence verifier | Kiểm chứng số LLM trích dẫn với dữ liệu từ tool; chuẩn hóa đơn vị (s↔ms, ratio↔%, bytes↔MiB) | Pydantic validators; bài viết về LLM grounding | Thiết kế `EvidenceItem` + verifier; [ADR 0005](adr/0005-verify-evidence-in-code.md) | 4 | ✅ |
+| R11 | RAG cho runbook | Chunk Markdown theo heading, chọn embedding, cosine trên pgvector; khi nào RAG thực sự giúp? | pgvector; Gemini embedding | 10 runbook; recall top-3 đo bằng `tests/integration/test_runbook_search.py` | 4 | ✅ |
 | R12 | Đánh giá tái lập (snapshot) | State snapshot vs cache kết quả gọi hàm; đóng băng đồng hồ; chia dev/test không rò rỉ | Cloud-OpsBench (State Snapshot Paradigm) | Đặc tả định dạng snapshot SQLite; ADR 0004 | 5 | ⬜ |
 | R13 | Thiết kế thực nghiệm | Baseline công bằng, ablation, chạy lặp, báo mean ± std khi mẫu nhỏ (30–40 ca) | Phần Evaluation của các bài ở R2 | Kế hoạch thực nghiệm 1 trang | 5–6 | ⬜ |
 | R14 | Guardrails & quyền tối thiểu | RBAC tối thiểu cho executor, allowlist, audit log bất biến, lọc PII/secret trước khi gửi LLM | Kubernetes RBAC; OWASP Top 10 for LLM Applications | ADR 0006 + Role/RoleBinding YAML | 7 | ⬜ |
@@ -185,7 +192,7 @@ OpsPilot/
 │   └── common/               # metrics.py, logging.py, faults.py (feature flags)
 ├── opspilot/
 │   ├── api/                  # main.py ✅ alerts.py ✅ (webhook + dedupe) · incidents.py, approvals.py
-│   ├── agent/                # loop.py, prompts.py, schema.py, verifier.py
+│   ├── agent/ ✅             # loop.py, prompts.py, schema.py, verifier.py, investigate.py, render.py
 │   ├── tools/ ✅             # metrics.py, logs.py, k8s.py, runbooks.py, catalog.yaml, registry.py, runner.py
 │   ├── backends/             # base.py ✅ (Protocol), live.py ✅ · snapshot.py
 │   ├── db/ ✅                # models.py, session.py, migrations/ (Alembic)
@@ -194,7 +201,7 @@ OpsPilot/
 │   ├── config.py ✅          # Settings (pydantic-settings)
 │   ├── incidents.py ✅       # alert → incident, dedupe
 │   ├── kube.py ✅            # Kubernetes client + service proxy (dùng chung với faults)
-│   └── worker.py             # arq worker
+│   └── worker.py ✅          # arq worker; queue.py ✅ đẩy job
 ├── faults/                   # catalog.yaml, inject.py, reset.py (typer CLI)
 ├── eval/                     # record.py, replay.py, score.py, report.py, labels/, snapshots/
 ├── loadtest/                 # locustfile.py (tải nền + spike)
@@ -364,15 +371,15 @@ Mỗi dòng là một đơn vị công việc làm trong một buổi (2–4 gi�
 
 Kèm [ADR 0002](adr/0002-own-agent-loop-instead-of-a-framework.md) (tự viết agent loop vs framework) và [ADR 0003](adr/0003-parameterised-tools-instead-of-free-promql.md) (tool có tham số vs PromQL tự do).
 
-### Tuần 4 — Agent loop, evidence verifier và runbook RAG (11 giờ)
+### Tuần 4 — Agent loop, evidence verifier và runbook RAG (11 giờ) ✅
 
 | Mã | Công việc | Module / công cụ | Tiêu chí hoàn thành | Giờ | Trạng thái |
 |---|---|---|---|---|---|
-| 4.0 | Mở rộng lớp LLM: function calling + structured output, vẫn đi qua cache và usage log; chạy thử 1 lần với API key thật | llm/client.py, llm/gemini.py | Unit test với fake provider cho lời gọi tool; 1 lần gọi thật ghi đúng token/chi phí | (gộp 4.1) | ⬜ |
-| 4.1 | `agent/loop.py` chạy trong arq worker: tối đa 12 tool call, 60 s, 25.000 token; tool lỗi được trả lại cho mô hình như dữ liệu | agent/loop.py, arq | Test xác nhận vòng lặp tự dừng và xuất báo cáo tốt nhất hiện có khi chạm trần | 3 | ⬜ |
-| 4.2 | Schema `IncidentReport`, `Hypothesis`, `EvidenceItem` (mục 3.6); tự yêu cầu LLM sửa tối đa 2 lần nếu JSON sai | pydantic v2 | Output sai kiểu hoặc thiếu `tool_call_id` bị từ chối rõ ràng | 2 | ⬜ |
-| 4.3 | `agent/verifier.py`: chuẩn hóa đơn vị (s/ms, ratio/%, bytes/MiB), so khớp ±1% với payload gốc | agent/verifier.py | Test đủ 4 ca: khớp chính xác, lệch trong ±1%, đổi đơn vị hợp lệ, số bịa bị bắt `MISMATCH` | 3 | ⬜ |
-| 4.4 | 8–10 runbook Markdown trong `docs/runbooks/` (OOM, Redis latency, DB pool, ImagePullBackOff, spike…); chunk theo heading, embedding, lưu pgvector | pgvector, psycopg | `search_runbooks` trả đúng tài liệu trong top-3 cho 5 câu thử | 3 | ⬜ |
+| 4.0 | Mở rộng lớp LLM: function calling + structured output, vẫn đi qua cache và usage log; chạy thử 1 lần với API key thật | llm/client.py, llm/gemini.py | Unit test với fake provider cho lời gọi tool; 1 lần gọi thật ghi đúng token/chi phí | (gộp 4.1) | ✅ |
+| 4.1 | `agent/loop.py` chạy trong arq worker: tối đa 12 tool call, 60 s, 25.000 token; tool lỗi được trả lại cho mô hình như dữ liệu | agent/loop.py, arq | Test xác nhận vòng lặp tự dừng và xuất báo cáo tốt nhất hiện có khi chạm trần | 3 | ✅ |
+| 4.2 | Schema `IncidentReport`, `Hypothesis`, `EvidenceItem` (mục 3.6); tự yêu cầu LLM sửa tối đa 2 lần nếu JSON sai | pydantic v2 | Output sai kiểu hoặc thiếu `tool_call_id` bị từ chối rõ ràng | 2 | ✅ |
+| 4.3 | `agent/verifier.py`: chuẩn hóa đơn vị (s/ms, ratio/%, bytes/MiB), so khớp ±1% với payload gốc | agent/verifier.py | Test đủ 4 ca: khớp chính xác, lệch trong ±1%, đổi đơn vị hợp lệ, số bịa bị bắt `MISMATCH` | 3 | ✅ |
+| 4.4 | 8–10 runbook Markdown trong `docs/runbooks/` (OOM, Redis latency, DB pool, ImagePullBackOff, spike…); chunk theo heading, embedding, lưu pgvector | pgvector, psycopg | `search_runbooks` trả đúng tài liệu trong top-3 cho 5 câu thử | 3 | ✅ |
 
 ### Tuần 5 — Snapshot record & replay và tập dữ liệu (12 giờ)
 
@@ -470,6 +477,7 @@ Kèm ADR 0006 (guardrails, RBAC, kênh duyệt).
 | Không SSH được vào VM | Timeout SSH dù VM khỏe (IP nhà mạng xoay vòng) | **Đã gặp ở tuần 0**: dùng `az vm run-command`; tuần 7 chọn deploy không cần SSH |
 | Agent đoán sai nhiều | Top-3 trên `dev` thấp hơn baseline luật | Không sửa nhãn; phân tích ca sai để cải thiện mô tả tool, bổ sung dữ liệu thiếu hoặc chỉnh runbook |
 | Snapshot thiếu dữ liệu | Agent hỏi khung thời gian hoặc metric không có trong file | Recorder dump toàn bộ metric/log/events của catalog trong ±15 phút, không chỉ những gì một lần chạy cũ đã gọi |
+| Hạn mức Gemini miễn phí | Lỗi 429 `GenerateRequestsPerDayPerProjectPerModel-FreeTier` | **Đã gặp ở tuần 4**: `gemini-helium` chỉ có 20 request/ngày, đủ khoảng 5 lần điều tra. Phải bật trả phí hoặc đổi model trước tuần 5–6 (hàng trăm lần điều tra) |
 | Giá/mô hình LLM thay đổi | Bảng giá cũ, model bị đổi tên | Bảng giá có ngày (`PRICES_AS_OF`); ghi phiên bản model trong kết quả; cache giữ output để tái hiện |
 | Trễ tiến độ | Hết tuần 4 chưa có báo cáo điều tra đầu tiên | Giảm còn 20 sự cố chất lượng cao, giữ nguyên verifier, replay và ablation |
 
