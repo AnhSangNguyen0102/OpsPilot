@@ -12,7 +12,7 @@ class Settings(BaseSettings):
 
     # LLM (task 0.5). The key is optional so the app and tests run without it.
     GEMINI_API_KEY: SecretStr | None = None
-    LLM_MODEL: str = "gemini-3.8-flash"
+    LLM_MODEL: str = "gemini-helium"
     LLM_DB_PATH: str = ".opspilot/llm.sqlite3"
     LLM_CACHE_ENABLED: bool = True
 

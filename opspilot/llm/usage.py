@@ -18,11 +18,13 @@ class ModelPrice:
     output_per_mtok: float
 
 
-# Source: https://ai.google.dev/gemini-api/docs/pricing, checked 2026-12-14.
+# Source: https://aistudio.google.com/docs/pricing, checked 2026-12-25
+# (gemini-2.5-flash-lite: checked 2026-12-14, closed to new API keys since).
 # gemini-3.8-flash has an introductory $0.75/$3.75 rate until 2026-12-31; the
 # standard rate is used so estimates do not undercount from 2027 on.
-PRICES_AS_OF = "2026-12-14"
+PRICES_AS_OF = "2026-12-25"
 DEFAULT_PRICES: Mapping[str, ModelPrice] = {
+    "gemini-helium": ModelPrice(input_per_mtok=1.50, output_per_mtok=7.50),
     "gemini-3.8-flash": ModelPrice(input_per_mtok=1.50, output_per_mtok=7.50),
     "gemini-2.5-flash-lite": ModelPrice(input_per_mtok=0.10, output_per_mtok=0.40),
 }
