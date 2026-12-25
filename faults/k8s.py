@@ -15,12 +15,13 @@ import json
 import time
 from typing import Any
 
-import httpx
 import urllib3
 import yaml
 from kubernetes import client as k8s
-from kubernetes import config as k8s_config
 from kubernetes.client.exceptions import ApiException
+
+# Moved to opspilot.kube in task 3.2; re-exported for faults.cli.
+from opspilot.kube import ServiceProxyTransport, load_api_client, service_client
 
 DEFAULT_NAMESPACE = "shoplite"
 DEFAULT_RELEASE = "shoplite"
@@ -33,64 +34,11 @@ SPIKE_LABEL = "opspilot.dev/load"
 CONTAINER_FIELDS = ("image", "env", "resources")
 
 
+__all__ = ["FaultError", "K8sFaults", "ServiceProxyTransport", "load_api_client", "service_client"]
+
+
 class FaultError(RuntimeError):
     pass
-
-
-def load_api_client() -> k8s.ApiClient:
-    """ApiClient from the current kubeconfig context, or the in-cluster service account."""
-    configuration = k8s.Configuration()
-    try:
-        k8s_config.load_kube_config(client_configuration=configuration)  # type: ignore[no-untyped-call]
-    except k8s_config.ConfigException:
-        k8s_config.load_incluster_config(client_configuration=configuration)  # type: ignore[no-untyped-call]
-    # k3d writes https://0.0.0.0:<port>; kubectl copes, but Windows refuses to connect to
-    # 0.0.0.0 from Python. The API server certificate also covers 127.0.0.1.
-    configuration.host = configuration.host.replace("//0.0.0.0:", "//127.0.0.1:")
-    # Fail fast instead of urllib3's default retries when the cluster is down.
-    configuration.retries = 0
-    return k8s.ApiClient(configuration)
-
-
-class ServiceProxyTransport(httpx.BaseTransport):
-    """httpx transport that reaches a ClusterIP Service through the API server's proxy.
-
-    Lets the CLI call /admin/faults and the Toxiproxy API without `kubectl port-forward`:
-    a request to http://anything/admin/faults goes to
-    /api/v1/namespaces/<ns>/services/<service>:<port>/proxy/admin/faults.
-    """
-
-    def __init__(self, api: k8s.ApiClient, namespace: str, service: str, port: int) -> None:
-        self._api = api
-        self._prefix = f"/api/v1/namespaces/{namespace}/services/{service}:{port}/proxy"
-
-    def handle_request(self, request: httpx.Request) -> httpx.Response:
-        body = json.loads(request.content) if request.content else None
-        method, url, headers, payload, _ = self._api.param_serialize(
-            method=request.method,
-            resource_path=self._prefix + request.url.path,
-            header_params={"Content-Type": "application/json", "Accept": "application/json"},
-            body=body,
-            auth_settings=["BearerToken"],
-        )
-        try:
-            resp = self._api.call_api(
-                method, url, header_params=headers, body=payload, _request_timeout=10
-            )
-        except ApiException as exc:
-            return httpx.Response(exc.status or 502, content=exc.body or b"", request=request)
-        except urllib3.exceptions.HTTPError as exc:
-            raise httpx.ConnectError(f"Kubernetes API unreachable: {exc}", request=request) from exc
-        content: bytes = resp.read() or b""  # type: ignore[no-untyped-call]
-        return httpx.Response(resp.status, content=content, request=request)
-
-
-def service_client(api: k8s.ApiClient, namespace: str, service: str, port: int) -> httpx.Client:
-    return httpx.Client(
-        base_url=f"http://{service}",
-        transport=ServiceProxyTransport(api, namespace, service, port),
-        timeout=10.0,
-    )
 
 
 def _container(deployment: dict[str, Any], name: str | None = None) -> dict[str, Any]:

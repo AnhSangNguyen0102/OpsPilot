@@ -27,6 +27,15 @@ class Settings(BaseSettings):
     # minutes is folded into it instead of opening a new one (plan section 3.1, step 1).
     DEDUPE_WINDOW_MIN: int = 15
 
+    # Telemetry sources of LiveBackend (task 3.2). When a URL is unset, the source is
+    # reached through the Kubernetes API server's service proxy (namespace/service:port)
+    # with the current kubeconfig: OpsPilot on the host next to k3d needs no port-forward.
+    PROMETHEUS_URL: str | None = None
+    LOKI_URL: str | None = None
+    PROMETHEUS_SERVICE: str = "observability/kps-kube-prometheus-stack-prometheus:9090"
+    LOKI_SERVICE: str = "observability/loki:3100"
+    TELEMETRY_TIMEOUT_S: float = 10.0
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
