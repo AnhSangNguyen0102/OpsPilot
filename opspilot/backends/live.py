@@ -291,23 +291,29 @@ class LiveBackend:
             current_revision = None
             if deployment is not None:
                 current_revision = (deployment.metadata.annotations or {}).get(REVISION_ANNOTATION)
-            previous: DeployEvent | None = None
+            # Every revision each ReplicaSet has served, not only the latest: a rollback
+            # renumbers the good ReplicaSet (18 becomes 20), which must still be found as
+            # what ran before revision 19.
+            served = {number: rs for rs in replica_sets for number in _revisions(rs)}
             for rs in replica_sets:
                 revision = int(rs.metadata.annotations[REVISION_ANNOTATION])
-                container = _main_container(rs.spec.template.spec.containers, name)
-                limits = (container.resources.limits or {}) if container.resources else {}
+                image, env, memory_limit = _release(rs, name)
+                before = max((n for n in served if n < revision), default=None)
+                old_image, old_env, old_memory_limit = (
+                    _release(served[before], name) if before is not None else (None, None, None)
+                )
                 current = str(revision) == current_revision
                 event = DeployEvent(
                     ts=_rollout_time(rs, rolled_out),
                     deployment=name,
                     revision=revision,
-                    image=container.image,
-                    env={e.name: e.value for e in container.env or [] if e.value is not None},
-                    memory_limit=limits.get("memory"),
-                    previous_revision=previous.revision if previous else None,
-                    previous_image=previous.image if previous else None,
-                    previous_env=previous.env if previous else None,
-                    previous_memory_limit=previous.memory_limit if previous else None,
+                    image=image,
+                    env=env,
+                    memory_limit=memory_limit,
+                    previous_revision=before,
+                    previous_image=old_image,
+                    previous_env=old_env,
+                    previous_memory_limit=old_memory_limit,
                     replicas=rs.status.replicas or 0,
                     desired_replicas=(
                         deployment.spec.replicas if current and deployment is not None else None
@@ -316,7 +322,6 @@ class LiveBackend:
                 )
                 if current or event.ts >= since:
                     history.append(event)
-                previous = event
         history.sort(key=lambda e: (e.ts, e.revision), reverse=True)
         return history
 
@@ -359,6 +364,21 @@ def _rollout_time(rs: Any, scaled_up: dict[str, datetime]) -> datetime:
         if m.time is not None and m.subresource != "status"
     ]
     return max([created, *touched])
+
+
+def _revisions(rs: Any) -> list[int]:
+    """The ReplicaSet's current revision and the earlier ones it was reused from."""
+    annotations = rs.metadata.annotations
+    earlier = (annotations.get(REVISION_HISTORY_ANNOTATION) or "").split(",")
+    return [int(annotations[REVISION_ANNOTATION]), *(int(n) for n in earlier if n.strip())]
+
+
+def _release(rs: Any, deployment: str) -> tuple[str, dict[str, str], str | None]:
+    """Image, literal env values and memory limit a ReplicaSet runs."""
+    container = _main_container(rs.spec.template.spec.containers, deployment)
+    limits = (container.resources.limits or {}) if container.resources else {}
+    env = {e.name: e.value for e in container.env or [] if e.value is not None}
+    return container.image, env, limits.get("memory")
 
 
 def _main_container(containers: list[Any], deployment: str) -> Any:
