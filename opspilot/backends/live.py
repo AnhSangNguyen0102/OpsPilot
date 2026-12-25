@@ -26,7 +26,7 @@ from opspilot.backends.base import (
     Series,
 )
 from opspilot.config import Settings
-from opspilot.kube import load_api_client, service_client
+from opspilot.kube import is_timeout, load_api_client, service_client
 
 REVISION_ANNOTATION = "deployment.kubernetes.io/revision"
 # Set on a ReplicaSet that the Deployment reused for a later revision (a rollback, or the
@@ -167,9 +167,9 @@ class LiveBackend:
             return call(*args, _request_timeout=self._timeout_s, **kwargs)
         except ApiException as exc:
             raise BackendError(f"Kubernetes API, {what}: {exc.status} {exc.reason}") from exc
-        except urllib3.exceptions.TimeoutError as exc:
-            raise BackendTimeout(f"Kubernetes API, {what}: no answer in time") from exc
         except urllib3.exceptions.HTTPError as exc:
+            if is_timeout(exc):
+                raise BackendTimeout(f"Kubernetes API, {what}: no answer in time") from exc
             raise BackendError(f"Kubernetes API unreachable: {exc}") from exc
 
     def k8s_events(self, namespace: str, since: datetime) -> list[K8sEvent]:

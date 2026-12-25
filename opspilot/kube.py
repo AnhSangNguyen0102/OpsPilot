@@ -14,6 +14,18 @@ from kubernetes import config as k8s_config
 from kubernetes.client.exceptions import ApiException
 
 
+def is_timeout(exc: urllib3.exceptions.HTTPError) -> bool:
+    """True for a urllib3 timeout, also when wrapped in MaxRetryError (retries=0 wraps it).
+
+    NewConnectionError (connection refused) subclasses ConnectTimeoutError in urllib3 but
+    means the server is down, not slow.
+    """
+    reason = exc.reason if isinstance(exc, urllib3.exceptions.MaxRetryError) else exc
+    return isinstance(reason, urllib3.exceptions.TimeoutError) and not isinstance(
+        reason, urllib3.exceptions.NewConnectionError
+    )
+
+
 def load_api_client() -> k8s.ApiClient:
     """ApiClient from the current kubeconfig context, or the in-cluster service account."""
     configuration = k8s.Configuration()
@@ -60,11 +72,10 @@ class ServiceProxyTransport(httpx.BaseTransport):
             )
         except ApiException as exc:
             return httpx.Response(exc.status or 502, content=exc.body or b"", request=request)
-        except urllib3.exceptions.TimeoutError as exc:
-            raise httpx.ReadTimeout(
-                f"Kubernetes API proxy timed out: {exc}", request=request
-            ) from exc
         except urllib3.exceptions.HTTPError as exc:
+            if is_timeout(exc):
+                msg = f"no answer within {self._timeout_s:g} s"
+                raise httpx.ReadTimeout(msg, request=request) from exc
             raise httpx.ConnectError(f"Kubernetes API unreachable: {exc}", request=request) from exc
         content: bytes = resp.read() or b""  # type: ignore[no-untyped-call]
         return httpx.Response(resp.status, content=content, request=request)
