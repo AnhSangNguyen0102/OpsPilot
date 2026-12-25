@@ -3,6 +3,8 @@ from pathlib import Path
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from opspilot.llm.schemas import ThinkingLevel
+
 
 class Settings(BaseSettings):
     """Application runtime configuration loaded from environment variables."""
@@ -15,6 +17,7 @@ class Settings(BaseSettings):
     LLM_MODEL: str = "gemini-helium"
     LLM_DB_PATH: str = ".opspilot/llm.sqlite3"
     LLM_CACHE_ENABLED: bool = True
+    LLM_THINKING_LEVEL: ThinkingLevel | None = "low"
 
     # When set, every Alertmanager webhook payload is also written here (task 2.5 samples).
     ALERT_CAPTURE_DIR: Path | None = None

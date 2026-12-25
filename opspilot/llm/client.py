@@ -2,6 +2,7 @@
 
 Every call goes through the cache and is written to the usage log with token
 counts, estimated cost and latency, whether it succeeds, fails or hits the cache.
+Overloads and rate limits are retried with a growing delay; each attempt is logged.
 """
 
 import time
@@ -10,7 +11,14 @@ from datetime import UTC, datetime
 
 from opspilot.config import Settings
 from opspilot.llm.cache import ResponseCache
-from opspilot.llm.schemas import LLMError, LLMProvider, LLMRequest, LLMResponse, TokenUsage
+from opspilot.llm.retry import RetryPolicy, call_with_retries
+from opspilot.llm.schemas import (
+    LLMError,
+    LLMProvider,
+    LLMRequest,
+    LLMResponse,
+    TokenUsage,
+)
 from opspilot.llm.usage import (
     DEFAULT_PRICES,
     ModelPrice,
@@ -24,8 +32,6 @@ from opspilot.llm.usage import estimate_cost as _estimate_cost
 Clock = Callable[[], datetime]
 Timer = Callable[[], float]
 
-_MAX_ERROR_CHARS = 500
-
 
 class LLMClient:
     def __init__(
@@ -36,6 +42,7 @@ class LLMClient:
         prices: Mapping[str, ModelPrice] = DEFAULT_PRICES,
         clock: Clock | None = None,
         timer: Timer = time.perf_counter,
+        retry: RetryPolicy | None = None,
     ) -> None:
         self._provider = provider
         self._usage_log = usage_log
@@ -44,8 +51,15 @@ class LLMClient:
         # Wall-clock time for log timestamps only; injected so tests are deterministic.
         self._clock: Clock = clock or (lambda: datetime.now(UTC))
         self._timer = timer
+        self._retry = retry or RetryPolicy()
 
-    def generate(self, request: LLMRequest, *, use_cache: bool = True) -> LLMResponse:
+    def generate(
+        self, request: LLMRequest, *, use_cache: bool = True, timeout_s: float | None = None
+    ) -> LLMResponse:
+        """Answer from the cache or the provider.
+
+        `timeout_s` bounds the whole call, retries included. It is not part of the cache key.
+        """
         key = request.cache_key(self._provider.name)
 
         if use_cache and self._cache is not None:
@@ -60,19 +74,22 @@ class LLMClient:
                     cached=True,
                     latency_ms=0.0,
                     cache_key=key,
+                    calls=hit.calls,
                 )
 
-        start = self._timer()
-        try:
-            result = self._provider.generate(request)
-        except Exception as exc:
-            latency_ms = (self._timer() - start) * 1000
-            message = f"{type(exc).__name__}: {exc}"[:_MAX_ERROR_CHARS]
+        def on_error(message: str, latency_ms: float) -> None:
             self._log(
                 request, key, cached=False, status="error", latency_ms=latency_ms, error=message
             )
-            raise LLMError(f"{self._provider.name} call failed: {message}") from exc
-        latency_ms = (self._timer() - start) * 1000
+
+        result, latency_ms = call_with_retries(
+            lambda seconds: self._provider.generate(request, timeout_s=seconds),
+            name=self._provider.name,
+            policy=self._retry,
+            timer=self._timer,
+            on_error=on_error,
+            timeout_s=timeout_s,
+        )
 
         cost = _estimate_cost(request.model, result.usage, self._prices)
         if self._cache is not None:
@@ -94,6 +111,7 @@ class LLMClient:
             cached=False,
             latency_ms=latency_ms,
             cache_key=key,
+            calls=result.calls,
         )
 
     def _log(
