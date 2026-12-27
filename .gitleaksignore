@@ -1,0 +1,4 @@
+# False positives, one fingerprint per line: commit, file, rule, line.
+# Both are Python arguments that count LLM usage; the second is a comment quoting the first.
+5bd18a4de3e987759d63f24d86391b7b2bfebea1:eval/baselines.py:generic-api-key:235
+13737c00dafec58de3ab16310998713ff094db19:.gitleaksignore:generic-api-key:2

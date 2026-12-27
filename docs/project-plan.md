@@ -16,7 +16,7 @@ _Dự án 1/2 · Người đọc: AnhSangNguyen0102 · Lập: 13/12/2026 · Cậ
 
 ## 0. Tiến độ hiện tại và điều chỉnh so với bản gốc
 
-### Tiến độ (25/12/2026)
+### Tiến độ (27/12/2026)
 
 | Tuần | Nội dung | Trạng thái |
 |---|---|---|
@@ -25,7 +25,8 @@ _Dự án 1/2 · Người đọc: AnhSangNguyen0102 · Lập: 13/12/2026 · Cậ
 | 2 | Fault injection, tải nền, cảnh báo | ✅ 2.1–2.6 xong (`faults/README.md`, `loadtest/README.md`, mục Alerts trong `deploy/observability/README.md`) |
 | 3 | Khung OpsPilot, 7 tool chỉ đọc | ✅ 3.1–3.4 xong; ADR 0002, 0003 (nhánh `feat/incident-store` → `feat/live-backend` → `feat/read-only-tools`) |
 | 4 | Agent loop, verifier, runbook RAG | ✅ 4.0–4.4 xong; ADR 0005 |
-| 5–8 | Còn lại | ⬜ |
+| 5 | Snapshot record & replay, tập dữ liệu, chấm điểm | ✅ 5.1–5.4 xong; ADR 0004; đủ 37 ca (10 `dev`, 27 `test`, chưa chấm `test`). Bảng đầu tiên trên `dev`: OpsPilot 5/10, B1 8/10, B2 1/10 (Top-1), xem [`eval/README.md`](../eval/README.md) |
+| 6–8 | Còn lại | ⬜ |
 
 ### Những điểm đã thay đổi so với kế hoạch ban đầu
 
@@ -57,6 +58,9 @@ Các thay đổi dưới đây đến từ kết quả thực tế của tuần 
 | Schema báo cáo (4.2) | `action_params: dict` | Kiểu chặt `{replicas: 1–5, revision}`; `component` và `target_deployment` phải có trong catalog; `is_false_alarm` phải khớp nhóm của giả thuyết 1. `hypotheses` chỉ rỗng khi điều tra thất bại (có `error`) | Executor (7.1) vẫn tự kiểm tra lại |
 | Verifier (4.3) | Chỉ so số | So cả chuỗi và cờ đúng/sai; độ tin cậy nhân với tỷ lệ bằng chứng `VERIFIED`; không đổi thứ hạng giả thuyết | Chỉ số "evidence verification rate" tính từ `investigations.verification` |
 | Runbook RAG (4.4) | pgvector | `gemini-embedding-2`, 768 chiều, bảng `runbook_chunks`; Postgres dùng pgvector, SQLite so cosine trong Python. Nạp bằng `uv run index-runbooks`; chưa nạp hoặc không có API key → TF-IDF. Postgres + Redis local: `docker compose --profile opspilot up -d opspilot-postgres opspilot-redis` | Image Postgres tuần 7 phải có pgvector |
+| Cửa sổ snapshot (5.1) | ±15 phút quanh cảnh báo | Từ lúc cụm khỏe sau `reset` đến lúc cảnh báo nổ: ít nhất 14 phút yên tĩnh rồi mới tiêm lỗi; không ghi gì sau cảnh báo vì agent lúc đó chưa thể thấy. Ghi dữ liệu thô; `SnapshotBackend` tự tính tập con PromQL/LogQL bằng Python (không pandas), cú pháp lạ → `BackendError` | Ablation 6.1 (PromQL tự do) chỉ chạy được cú pháp mà bộ tính hỗ trợ; phải mở rộng hoặc báo rõ |
+| Ca nhiễu (5.3) | Spike ×5 | Lỗi ngắn tự hết (`clear_after_s`, 45–75 s) và spike +90 user trong 4 phút: các mức nhẹ hơn (+24, +54) không tạo cảnh báo | 5 ca `false_alarm` đều có cảnh báo thật |
+| Chấm điểm (5.4) | Một model | Chấm bằng `gemini-3.5-flash-lite` vì gói miễn phí của `gemini-helium` chỉ cho 20 request/ngày; nghỉ 25 s giữa các ca để không vượt 15 request/phút; ca bị lỗi API thì chạy lại dù đúng hay sai. Chưa có giá model này nên chưa báo chi phí | Task 6.2 cần bật thanh toán hoặc chọn 2 model có đủ hạn mức |
 
 ### Việc tồn đọng từ tuần 0
 
@@ -134,7 +138,7 @@ Mỗi chủ đề kết thúc bằng một **đầu ra cụ thể** lưu trong `
 | R9 | Thiết kế tool cho LLM | Tool có tham số vs PromQL tự do; vai trò mô tả tool và catalog trong giảm lỗi cú pháp | OpenRCA; tài liệu tool use | Giả thuyết ablation + `opspilot/tools/catalog.yaml`; [ADR 0003](adr/0003-parameterised-tools-instead-of-free-promql.md) | 3 | ✅ |
 | R10 | Grounding & evidence verifier | Kiểm chứng số LLM trích dẫn với dữ liệu từ tool; chuẩn hóa đơn vị (s↔ms, ratio↔%, bytes↔MiB) | Pydantic validators; bài viết về LLM grounding | Thiết kế `EvidenceItem` + verifier; [ADR 0005](adr/0005-verify-evidence-in-code.md) | 4 | ✅ |
 | R11 | RAG cho runbook | Chunk Markdown theo heading, chọn embedding, cosine trên pgvector; khi nào RAG thực sự giúp? | pgvector; Gemini embedding | 10 runbook; recall top-3 đo bằng `tests/integration/test_runbook_search.py` | 4 | ✅ |
-| R12 | Đánh giá tái lập (snapshot) | State snapshot vs cache kết quả gọi hàm; đóng băng đồng hồ; chia dev/test không rò rỉ | Cloud-OpsBench (State Snapshot Paradigm) | Đặc tả định dạng snapshot SQLite; ADR 0004 | 5 | ⬜ |
+| R12 | Đánh giá tái lập (snapshot) | State snapshot vs cache kết quả gọi hàm; đóng băng đồng hồ; chia dev/test không rò rỉ | Cloud-OpsBench (State Snapshot Paradigm) | Đặc tả định dạng snapshot SQLite; ADR 0004 | 5 | ✅ |
 | R13 | Thiết kế thực nghiệm | Baseline công bằng, ablation, chạy lặp, báo mean ± std khi mẫu nhỏ (30–40 ca) | Phần Evaluation của các bài ở R2 | Kế hoạch thực nghiệm 1 trang | 5–6 | ⬜ |
 | R14 | Guardrails & quyền tối thiểu | RBAC tối thiểu cho executor, allowlist, audit log bất biến, lọc PII/secret trước khi gửi LLM | Kubernetes RBAC; OWASP Top 10 for LLM Applications | ADR 0006 + Role/RoleBinding YAML | 7 | ⬜ |
 | R15 | Azure + Terraform + OIDC | VM + cloud-init k3s; GitHub Actions đăng nhập Azure bằng federated credential | azurerm provider; Microsoft Entra workload identity federation; k3s | Module Terraform ✅ + [ADR 0001](adr/0001-k3s-on-vm-instead-of-aks.md) ✅; cloud-init k3s ⬜ | 0, 7 | 🔄 |
@@ -385,10 +389,10 @@ Kèm [ADR 0002](adr/0002-own-agent-loop-instead-of-a-framework.md) (tự viết 
 
 | Mã | Công việc | Module / công cụ | Tiêu chí hoàn thành | Giờ | Trạng thái |
 |---|---|---|---|---|---|
-| 5.1 | `eval/record.py` trích toàn bộ metric (step 15 s), log, K8s events, lịch sử deploy, alert payload trong cửa sổ ±15 phút vào 1 file SQLite | eval/record.py, sqlite3 | 1 file snapshot hoàn chỉnh, mở kiểm tra được bằng CLI | 3 | ⬜ |
-| 5.2 | `SnapshotBackend` đọc SQLite, khóa `now()` tại `alert_timestamp`; không phát sinh kết nối mạng | backends/snapshot.py | Agent điều tra hoàn chỉnh trên snapshot khi đã tắt hẳn cụm k3d (test chặn socket) | 3 | ⬜ |
-| 5.3 | Tiêm lỗi + ghi snapshot 30–40 ca phủ 6 nhóm + ca nhiễu; nhãn `eval/labels/<id>.yaml`; tách `dev` (~10 ca) / `test` (20–30 ca) | faults CLI, record.py | `snapshots/` và `labels/` khớp 1-1, có script kiểm tra toàn vẹn | 4 | ⬜ |
-| 5.4 | `eval/score.py` + 2 baseline: (B1) luật if/else thủ công, (B2) LLM chỉ đọc alert payload, không tool | eval/score.py, pandas | Bảng Top-1/Top-3 đầu tiên so OpsPilot với B1, B2 trên tập `dev` | 2 | ⬜ |
+| 5.1 | `eval/record.py` trích toàn bộ metric (step 15 s), log, K8s events, lịch sử deploy, alert payload trong cửa sổ ±15 phút vào 1 file SQLite | eval/record.py, sqlite3 | 1 file snapshot hoàn chỉnh, mở kiểm tra được bằng CLI | 3 | ✅ |
+| 5.2 | `SnapshotBackend` đọc SQLite, khóa `now()` tại `alert_timestamp`; không phát sinh kết nối mạng | backends/snapshot.py | Agent điều tra hoàn chỉnh trên snapshot khi đã tắt hẳn cụm k3d (test chặn socket) | 3 | ✅ |
+| 5.3 | Tiêm lỗi + ghi snapshot 30–40 ca phủ 6 nhóm + ca nhiễu; nhãn `eval/labels/<id>.yaml`; tách `dev` (~10 ca) / `test` (20–30 ca) | faults CLI, record.py | `snapshots/` và `labels/` khớp 1-1, có script kiểm tra toàn vẹn | 4 | ✅ |
+| 5.4 | `eval/score.py` + 2 baseline: (B1) luật if/else thủ công, (B2) LLM chỉ đọc alert payload, không tool | eval/score.py, pandas | Bảng Top-1/Top-3 đầu tiên so OpsPilot với B1, B2 trên tập `dev` | 2 | ✅ |
 
 Kèm ADR 0004 (định dạng snapshot, đồng hồ đóng băng).
 
