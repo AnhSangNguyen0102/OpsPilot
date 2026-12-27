@@ -69,7 +69,7 @@ class Incident(Base):
     alertname: Mapped[str] = mapped_column(String(200))
     service: Mapped[str | None] = mapped_column(String(100))
     severity: Mapped[str | None] = mapped_column(String(20))
-    # Workflow state: open → (week 4) investigating → reported → closed.
+    # Workflow state: open → investigating → reported (or failed) → closed.
     status: Mapped[str] = mapped_column(String(20), default="open")
     # State of the alert itself, as Alertmanager last reported it: firing or resolved.
     alert_status: Mapped[str] = mapped_column(String(20))
@@ -127,6 +127,30 @@ class ToolCall(Base):
     duration_ms: Mapped[float]
 
     incident: Mapped[Incident] = relationship(back_populates="tool_calls")
+
+
+class Investigation(Base):
+    """One run of the agent on an incident: its verified report and what it cost."""
+
+    __tablename__ = "investigations"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    incident_id: Mapped[str] = mapped_column(ForeignKey("incidents.id"), index=True)
+    # completed, tool_limit, time_limit, token_limit or llm_error (agent/loop.py).
+    stop_reason: Mapped[str] = mapped_column(String(20))
+    # Why the report has no hypotheses; None for a usable report.
+    error: Mapped[str | None] = mapped_column(Text)
+    # IncidentReport after verification, and the verdict on every piece of evidence.
+    report: Mapped[JsonObject]
+    verification: Mapped[JsonObject]
+    model: Mapped[str] = mapped_column(String(100))
+    prompt_version: Mapped[str] = mapped_column(String(20))
+    tool_call_count: Mapped[int]
+    input_tokens: Mapped[int]
+    output_tokens: Mapped[int]
+    cost_usd: Mapped[float | None]
+    started_at: Mapped[datetime]
+    duration_s: Mapped[float]
 
 
 class RunbookChunk(Base):

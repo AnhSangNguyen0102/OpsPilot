@@ -21,6 +21,15 @@ class Settings(BaseSettings):
     # Embeddings of the runbooks (task 4.4). After a change: uv run index-runbooks
     EMBEDDING_MODEL: str = "gemini-embedding-2"
 
+    # Hard limits of one investigation (task 4.1, plan section 3.1).
+    AGENT_MAX_TOOL_CALLS: int = 12
+    AGENT_MAX_SECONDS: float = 60.0
+    AGENT_MAX_TOKENS: int = 25_000
+
+    # Queue between the webhook and the worker, e.g. redis://127.0.0.1:6380/0. When unset,
+    # incidents are stored but nothing investigates them by itself.
+    REDIS_URL: str | None = None
+
     # When set, every Alertmanager webhook payload is also written here (task 2.5 samples).
     ALERT_CAPTURE_DIR: Path | None = None
 

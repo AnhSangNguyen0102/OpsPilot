@@ -55,7 +55,12 @@ services:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
 
-  # OpsPilot's own database, not part of ShopLite: docker compose --profile opspilot up -d
+  # OpsPilot's own stores, not part of ShopLite: docker compose --profile opspilot up -d
+  opspilot-redis:
+    image: redis:7-alpine
+    profiles: ["opspilot"]
+    ports: ["127.0.0.1:6380:6379"]
+
   opspilot-postgres:
     image: pgvector/pgvector:pg17
     profiles: ["opspilot"]

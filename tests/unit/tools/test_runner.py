@@ -1,5 +1,5 @@
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC
 from typing import Any
 
 import pytest
@@ -11,26 +11,6 @@ from opspilot.db.models import Incident, ToolCall
 from opspilot.tools.base import ToolContext
 from opspilot.tools.runner import ToolRunner
 from tests.unit.tools.fakes import FakeBackend, series
-
-T0 = datetime(2026, 12, 22, 8, 0, tzinfo=UTC)
-
-
-@pytest.fixture
-def incident_id(session: Session) -> str:
-    incident = Incident(
-        id="inc_test",
-        fingerprint="fp",
-        alertname="ShopLiteHighErrorRate",
-        alert_status="firing",
-        labels={},
-        annotations={},
-        started_at=T0,
-        first_seen_at=T0,
-        last_seen_at=T0,
-    )
-    session.add(incident)
-    session.commit()
-    return incident.id
 
 
 @pytest.fixture
@@ -130,6 +110,14 @@ def test_slow_tool_times_out(runner: ToolRunner, backend: FakeBackend, session: 
     [row] = _rows(session)
     assert row.status == "timeout"
     assert row.duration_ms < 1500
+
+
+def test_the_caller_can_shorten_the_timeout(runner: ToolRunner, backend: FakeBackend) -> None:
+    backend.delay_s = 1.0
+
+    result = runner.call("get_k8s_events", {}, timeout_s=0.1)
+
+    assert result.payload == {"error": "get_k8s_events timed out: no result within 0.1 s"}
 
 
 def test_backend_timeout(runner: ToolRunner, backend: FakeBackend) -> None:

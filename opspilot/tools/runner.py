@@ -78,13 +78,17 @@ class ToolRunner:
     def close(self) -> None:
         self._pool.shutdown(wait=False, cancel_futures=True)
 
-    def call(self, name: str, arguments: dict[str, Any]) -> ToolResult:
+    def call(
+        self, name: str, arguments: dict[str, Any], *, timeout_s: float | None = None
+    ) -> ToolResult:
+        """`timeout_s` can only shorten the runner's own timeout."""
+        limit = self._timeout_s if timeout_s is None else min(timeout_s, self._timeout_s)
         call_id = new_id("tc", 10)
         # Wall-clock time of the call, for the audit trail only. Tools read the backend's
         # clock, which is frozen at the alert during replay.
         started_at = datetime.now(UTC)
         start = time.perf_counter()
-        status, payload, error = self._execute(name, arguments)
+        status, payload, error = self._execute(name, arguments, limit)
         duration_ms = (time.perf_counter() - start) * 1000
 
         self._session.add(
@@ -105,7 +109,7 @@ class ToolRunner:
         return ToolResult(call_id, name, status, payload)
 
     def _execute(
-        self, name: str, arguments: dict[str, Any]
+        self, name: str, arguments: dict[str, Any], timeout_s: float
     ) -> tuple[Status, JsonObject, str | None]:
         tool = self._registry.get(name)
         if tool is None:
@@ -119,9 +123,9 @@ class ToolRunner:
 
         future = self._pool.submit(tool.run, self._ctx, args)
         try:
-            return "ok", future.result(timeout=self._timeout_s), None
+            return "ok", future.result(timeout=timeout_s), None
         except (FutureTimeout, BackendTimeout) as exc:
-            detail = str(exc) or f"no result within {self._timeout_s:g} s"
+            detail = str(exc) or f"no result within {timeout_s:.3g} s"
             message = f"{name} timed out: {detail}"
             return "timeout", {"error": message}, message
         except (ToolInputError, BackendError) as exc:
