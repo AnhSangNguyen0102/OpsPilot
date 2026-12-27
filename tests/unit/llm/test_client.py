@@ -6,12 +6,21 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationError
 
 from opspilot.config import Settings
 from opspilot.llm.cache import ResponseCache
 from opspilot.llm.client import LLMClient, build_llm_client
-from opspilot.llm.schemas import LLMError, LLMRequest, Message, ProviderResponse, TokenUsage
+from opspilot.llm.retry import RetryPolicy
+from opspilot.llm.schemas import (
+    FunctionCall,
+    LLMError,
+    LLMRequest,
+    LLMTransientError,
+    Message,
+    ProviderResponse,
+    TokenUsage,
+)
 from opspilot.llm.usage import ModelPrice, UsageLog, connect
 
 FIXED_NOW = datetime(2026, 12, 14, 9, 0, tzinfo=UTC)
@@ -31,7 +40,7 @@ class FakeProvider:
     def name(self) -> str:
         return "fake"
 
-    def generate(self, request: LLMRequest) -> ProviderResponse:
+    def generate(self, request: LLMRequest, *, timeout_s: float | None = None) -> ProviderResponse:
         self.calls.append(request)
         if self._error is not None:
             raise self._error
@@ -220,3 +229,125 @@ def test_build_llm_client_wires_gemini_without_network(tmp_path: Path) -> None:
 
     assert isinstance(client, LLMClient)
     assert db.exists()
+
+
+class FlakyProvider(FakeProvider):
+    """Fails with the given errors first, then answers."""
+
+    def __init__(self, *errors: Exception, response: ProviderResponse | None = None) -> None:
+        super().__init__(response)
+        self._errors = list(errors)
+        self.timeouts: list[float | None] = []
+
+    def generate(self, request: LLMRequest, *, timeout_s: float | None = None) -> ProviderResponse:
+        self.calls.append(request)
+        self.timeouts.append(timeout_s)
+        if self._errors:
+            raise self._errors.pop(0)
+        return self._response
+
+
+def retrying_client(
+    conn: sqlite3.Connection, provider: FakeProvider, sleeps: list[float]
+) -> tuple[LLMClient, UsageLog]:
+    log = UsageLog(conn)
+    client = LLMClient(
+        provider,
+        log,
+        cache=ResponseCache(conn),
+        prices=PRICES,
+        clock=lambda: FIXED_NOW,
+        timer=StepTimer(),
+        retry=RetryPolicy(sleep=sleeps.append),
+    )
+    return client, log
+
+
+def test_overload_is_retried_and_every_attempt_logged(conn: sqlite3.Connection) -> None:
+    sleeps: list[float] = []
+    provider = FlakyProvider(LLMTransientError("503"), LLMTransientError("503"))
+    client, log = retrying_client(conn, provider, sleeps)
+
+    response = client.generate(request())
+
+    assert response.text == "root cause: redis latency"
+    assert sleeps == [1.0, 3.0]
+    assert [r.status for r in log.records()] == ["error", "error", "ok"]
+
+
+def test_retries_are_bounded(conn: sqlite3.Connection) -> None:
+    provider = FlakyProvider(*[LLMTransientError("503")] * 5)
+    client, _ = retrying_client(conn, provider, [])
+
+    with pytest.raises(LLMError, match="503"):
+        client.generate(request())
+
+    assert len(provider.calls) == 3
+
+
+def test_other_errors_are_not_retried(conn: sqlite3.Connection) -> None:
+    provider = FlakyProvider(ValueError("bad request"))
+    client, _ = retrying_client(conn, provider, [])
+
+    with pytest.raises(LLMError, match="bad request"):
+        client.generate(request())
+
+    assert len(provider.calls) == 1
+
+
+def test_no_retry_without_time_for_another_attempt(conn: sqlite3.Connection) -> None:
+    provider = FlakyProvider(LLMTransientError("503"))
+    client, _ = retrying_client(conn, provider, [])
+
+    with pytest.raises(LLMError):
+        client.generate(request(), timeout_s=11.0)  # 1 s pause leaves less than 10 s
+
+    assert len(provider.calls) == 1
+
+
+def test_one_attempt_cannot_use_up_the_whole_budget(conn: sqlite3.Connection) -> None:
+    provider = FlakyProvider()
+    client, _ = retrying_client(conn, provider, [])
+
+    client.generate(request(), timeout_s=60.0)
+    client.generate(request("other"), timeout_s=12.0)
+
+    # The first attempt is capped; StepTimer has moved 0.25 s when the second one starts.
+    assert provider.timeouts == [15.0, 11.75]
+
+
+CALL = FunctionCall(id="c1", name="get_k8s_events", arguments={"window_min": 30}, signature="c2ln")
+TOOL = {"name": "get_k8s_events", "description": "events", "parameters": {"type": "object"}}
+
+
+def test_tool_calls_survive_the_cache(conn: sqlite3.Connection) -> None:
+    """Task 4.0: function calls go through the cache and the usage log like text."""
+    provider = FakeProvider(
+        ProviderResponse(text="", calls=(CALL,), usage=TokenUsage(input_tokens=500))
+    )
+    client, log, _ = make_client(conn, provider)
+
+    first = client.generate(request(tools=[TOOL]))
+    second = client.generate(request(tools=[TOOL]))
+
+    assert first.calls == second.calls == (CALL,)
+    assert second.cached is True
+    assert [r.input_tokens for r in log.records()] == [500, 500]
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [
+        {"tools": [TOOL]},
+        {"tool_mode": "none"},
+        {"response_schema": {"type": "object"}},
+        {"thinking_level": "low"},
+    ],
+)
+def test_tools_and_schema_are_part_of_the_cache_key(changed: dict[str, object]) -> None:
+    assert request(**changed).cache_key("fake") != request().cache_key("fake")
+
+
+def test_an_empty_message_is_refused() -> None:
+    with pytest.raises(ValidationError, match="needs text, calls or results"):
+        Message(role="user")
