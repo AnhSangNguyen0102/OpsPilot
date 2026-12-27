@@ -1,0 +1,9 @@
+incident_id: payment-provider-timeout
+split: dev
+scenario: payment_provider_timeout
+category: dependency_latency
+root_cause_component: payment-provider
+root_cause_reason: >-
+  the payment provider stops answering; payments returns 504 after 5 s
+is_false_alarm: false
+correct_action: no_action_monitor

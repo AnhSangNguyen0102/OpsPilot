@@ -1,0 +1,9 @@
+incident_id: inventory-scaled-to-zero
+split: test
+scenario: inventory_scaled_to_zero
+category: k8s_config
+root_cause_component: inventory
+root_cause_reason: >-
+  inventory is scaled to 0 replicas; every order times out
+is_false_alarm: false
+correct_action: scale_replicas

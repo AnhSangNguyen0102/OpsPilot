@@ -1,0 +1,9 @@
+incident_id: orders-low-memory-limit
+split: test
+scenario: orders_low_memory_limit
+category: resource_oom
+root_cause_component: orders
+root_cause_reason: >-
+  a release sets the orders memory limit to 48 MiB; new pods are OOMKilled at start
+is_false_alarm: false
+correct_action: rollback_deploy

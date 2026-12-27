@@ -1,0 +1,9 @@
+incident_id: orders-memory-leak
+split: test
+scenario: orders_memory_leak
+category: resource_oom
+root_cause_component: orders
+root_cause_reason: >-
+  orders keeps 5 MiB per request; under load it reaches its limit and is OOMKilled
+is_false_alarm: false
+correct_action: restart_pods

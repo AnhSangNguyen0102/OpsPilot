@@ -1,0 +1,9 @@
+incident_id: payments-error-blip
+split: test
+scenario: payments_error_blip
+category: false_alarm
+root_cause_component: null
+root_cause_reason: >-
+  40% of payments requests fail for 45 s, then the service recovers by itself
+is_false_alarm: true
+correct_action: no_action_monitor

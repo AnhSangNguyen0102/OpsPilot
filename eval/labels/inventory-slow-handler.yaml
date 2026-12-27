@@ -1,0 +1,9 @@
+incident_id: inventory-slow-handler
+split: dev
+scenario: inventory_slow_handler
+category: app_bug
+root_cause_component: inventory
+root_cause_reason: >-
+  inventory spends 1.5 s inside every request; its dependencies stay fast
+is_false_alarm: false
+correct_action: rollback_deploy

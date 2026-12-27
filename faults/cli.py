@@ -5,6 +5,7 @@ Toxiproxy API are reached through the API server's service proxy, so no port-for
 needed. Run with `uv run faults --help`.
 """
 
+import time
 from collections.abc import Callable
 from typing import Annotated
 
@@ -171,6 +172,11 @@ def inject(name: str, namespace: Namespace = DEFAULT_NAMESPACE) -> None:
         _fail(f"inject {name} failed: {exc}")
         return
     typer.secho(f"injected {name}: {done}", fg=typer.colors.GREEN)
+    if scenario.clear_after_s is not None:
+        typer.echo(f"clears after {scenario.clear_after_s} s; waiting")
+        time.sleep(scenario.clear_after_s)
+        reset(namespace)
+        return
     typer.echo("undo with: faults reset")
 
 

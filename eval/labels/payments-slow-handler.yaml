@@ -1,0 +1,9 @@
+incident_id: payments-slow-handler
+split: test
+scenario: payments_slow_handler
+category: app_bug
+root_cause_component: payments
+root_cause_reason: >-
+  payments spends 1.2 s inside every request; the provider stays fast
+is_false_alarm: false
+correct_action: rollback_deploy

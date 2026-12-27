@@ -1,0 +1,9 @@
+incident_id: orders-db-pool-tight
+split: test
+scenario: orders_db_pool_tight
+category: db_pool
+root_cause_component: orders
+root_cause_reason: >-
+  orders pool shrinks to 3 connections, each held 1.5 s
+is_false_alarm: false
+correct_action: restart_pods

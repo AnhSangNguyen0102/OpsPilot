@@ -1,0 +1,9 @@
+incident_id: payments-memory-leak
+split: test
+scenario: payments_memory_leak
+category: resource_oom
+root_cause_component: payments
+root_cause_reason: >-
+  payments keeps 5 MiB per request; under load it reaches its limit and is OOMKilled
+is_false_alarm: false
+correct_action: restart_pods

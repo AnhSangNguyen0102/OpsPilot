@@ -1,0 +1,9 @@
+incident_id: orders-db-pool-exhausted
+split: dev
+scenario: orders_db_pool_exhausted
+category: db_pool
+root_cause_component: orders
+root_cause_reason: >-
+  orders pool shrinks to 2 connections, each held 2 s; requests wait, then fail
+is_false_alarm: false
+correct_action: restart_pods

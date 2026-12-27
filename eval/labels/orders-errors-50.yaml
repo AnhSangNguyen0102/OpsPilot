@@ -1,0 +1,9 @@
+incident_id: orders-errors-50
+split: dev
+scenario: orders_errors_50
+category: app_bug
+root_cause_component: orders
+root_cause_reason: >-
+  half of orders requests fail with HTTP 500
+is_false_alarm: false
+correct_action: rollback_deploy

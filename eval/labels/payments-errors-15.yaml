@@ -1,0 +1,9 @@
+incident_id: payments-errors-15
+split: test
+scenario: payments_errors_15
+category: app_bug
+root_cause_component: payments
+root_cause_reason: >-
+  15% of payments requests fail with HTTP 500; orders answers 502
+is_false_alarm: false
+correct_action: rollback_deploy
