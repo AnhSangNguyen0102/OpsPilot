@@ -95,12 +95,12 @@ flowchart LR
 The goal is to measure OpsPilot honestly, not just demo it:
 
 - **Test set:** 30–40 labelled incidents created on a small demo shop (**ShopLite**, a few FastAPI services with PostgreSQL and Redis) using application faults, network faults (Toxiproxy) and Kubernetes faults, plus "noise" cases that should *not* be blamed on a cause.
-- **Replay:** each incident is recorded as a snapshot (±15 minutes of metrics, logs, events and deploys) so every run sees the same data.
+- **Replay:** each incident is recorded as a snapshot (metrics, logs, events and deploys from at least 14 quiet minutes before the fault up to the alert) so every run sees the same data.
 - **Metrics:** Top-1 / Top-3 root-cause accuracy, evidence verification rate, unsafe action rate (target: 0), tool error rate, cost and latency per incident.
 - **Comparisons:** two baselines (hand-written rules, LLM without tools), an ablation (parameterised tools vs free-form PromQL) and two models, each configuration run at least three times.
 - **Live check:** 3–5 end-to-end runs on a k3s cluster in Azure.
 
-Results will be published here, including the cases it gets wrong.
+First result on the 10 `dev` incidents: Top-1 is 5/10 for OpsPilot, 8/10 for the hand-written rules and 1/10 for the LLM without tools, so OpsPilot does not beat the rules yet. Details, including the cases it gets wrong: [eval/README.md](eval/README.md). The held-out `test` incidents have not been scored.
 
 ## Repository layout
 
@@ -114,7 +114,7 @@ opspilot/          the copilot
   executor/        planned
 shoplite/          demo services used to create incidents (planned)
 faults/            fault injection CLI (planned)
-eval/              record, replay and scoring (planned)
+eval/              recording, labels, baselines and scoring
 loadtest/          Locust scenarios (planned)
 deploy/terraform/  Azure VM + container registry, and the GitHub OIDC trust
 docs/              research notes, ADRs, templates, runbooks, project plan

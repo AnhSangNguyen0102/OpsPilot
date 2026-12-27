@@ -1,0 +1,234 @@
+{
+ "inventory-memory-leak": {
+  "guesses": [
+   {
+    "category": "dependency_latency",
+    "component": "payments"
+   },
+   {
+    "category": "app_bug",
+    "component": "orders"
+   },
+   {
+    "category": "db_pool",
+    "component": "orders"
+   }
+  ],
+  "action": "no_action_monitor",
+  "error": null,
+  "stop_reason": null,
+  "tool_calls": 0,
+  "tokens": 850,
+  "duration_s": 0.85,
+  "evidence_total": 0,
+  "evidence_verified": 0
+ },
+ "inventory-slow-handler": {
+  "guesses": [
+   {
+    "category": "dependency_latency",
+    "component": "payments"
+   },
+   {
+    "category": "dependency_latency",
+    "component": "postgres"
+   },
+   {
+    "category": "app_bug",
+    "component": "orders"
+   }
+  ],
+  "action": "no_action_monitor",
+  "error": null,
+  "stop_reason": null,
+  "tool_calls": 0,
+  "tokens": 852,
+  "duration_s": 0.94,
+  "evidence_total": 0,
+  "evidence_verified": 0
+ },
+ "load-spike-large": {
+  "guesses": [
+   {
+    "category": "dependency_latency",
+    "component": "payments"
+   },
+   {
+    "category": "dependency_latency",
+    "component": "inventory"
+   },
+   {
+    "category": "dependency_latency",
+    "component": "postgres"
+   }
+  ],
+  "action": "no_action_monitor",
+  "error": null,
+  "stop_reason": null,
+  "tool_calls": 0,
+  "tokens": 907,
+  "duration_s": 0.69,
+  "evidence_total": 0,
+  "evidence_verified": 0
+ },
+ "orders-bad-image-tag": {
+  "guesses": [
+   {
+    "category": "k8s_config",
+    "component": "orders"
+   }
+  ],
+  "action": "rollback_deploy",
+  "error": null,
+  "stop_reason": null,
+  "tool_calls": 0,
+  "tokens": 853,
+  "duration_s": 0.93,
+  "evidence_total": 0,
+  "evidence_verified": 0
+ },
+ "orders-db-pool-exhausted": {
+  "guesses": [
+   {
+    "category": "dependency_latency",
+    "component": "payments"
+   },
+   {
+    "category": "dependency_latency",
+    "component": "postgres"
+   },
+   {
+    "category": "app_bug",
+    "component": "orders"
+   }
+  ],
+  "action": "no_action_monitor",
+  "error": null,
+  "stop_reason": null,
+  "tool_calls": 0,
+  "tokens": 903,
+  "duration_s": 0.82,
+  "evidence_total": 0,
+  "evidence_verified": 0
+ },
+ "orders-error-blip": {
+  "guesses": [
+   {
+    "category": "dependency_latency",
+    "component": "payments"
+   },
+   {
+    "category": "dependency_latency",
+    "component": "postgres"
+   },
+   {
+    "category": "app_bug",
+    "component": "orders"
+   }
+  ],
+  "action": "no_action_monitor",
+  "error": null,
+  "stop_reason": null,
+  "tool_calls": 0,
+  "tokens": 850,
+  "duration_s": 0.56,
+  "evidence_total": 0,
+  "evidence_verified": 0
+ },
+ "orders-errors-50": {
+  "guesses": [
+   {
+    "category": "dependency_latency",
+    "component": "payments"
+   },
+   {
+    "category": "dependency_latency",
+    "component": "postgres"
+   },
+   {
+    "category": "app_bug",
+    "component": "orders"
+   }
+  ],
+  "action": "no_action_monitor",
+  "error": null,
+  "stop_reason": null,
+  "tool_calls": 0,
+  "tokens": 850,
+  "duration_s": 0.59,
+  "evidence_total": 0,
+  "evidence_verified": 0
+ },
+ "payment-provider-timeout": {
+  "guesses": [
+   {
+    "category": "app_bug",
+    "component": "orders"
+   },
+   {
+    "category": "dependency_latency",
+    "component": "postgres"
+   },
+   {
+    "category": "db_pool",
+    "component": "orders"
+   }
+  ],
+  "action": "restart_pods",
+  "error": null,
+  "stop_reason": null,
+  "tool_calls": 0,
+  "tokens": 862,
+  "duration_s": 0.99,
+  "evidence_total": 0,
+  "evidence_verified": 0
+ },
+ "payments-scaled-to-zero": {
+  "guesses": [
+   {
+    "category": "dependency_latency",
+    "component": "payments"
+   },
+   {
+    "category": "app_bug",
+    "component": "orders"
+   },
+   {
+    "category": "dependency_latency",
+    "component": "postgres"
+   }
+  ],
+  "action": "no_action_monitor",
+  "error": null,
+  "stop_reason": null,
+  "tool_calls": 0,
+  "tokens": 905,
+  "duration_s": 0.66,
+  "evidence_total": 0,
+  "evidence_verified": 0
+ },
+ "redis-latency": {
+  "guesses": [
+   {
+    "category": "dependency_latency",
+    "component": "payments"
+   },
+   {
+    "category": "dependency_latency",
+    "component": "inventory"
+   },
+   {
+    "category": "dependency_latency",
+    "component": "postgres"
+   }
+  ],
+  "action": "no_action_monitor",
+  "error": null,
+  "stop_reason": null,
+  "tool_calls": 0,
+  "tokens": 907,
+  "duration_s": 0.76,
+  "evidence_total": 0,
+  "evidence_verified": 0
+ }
+}
