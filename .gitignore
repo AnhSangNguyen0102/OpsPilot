@@ -22,6 +22,10 @@ venv/
 # Local runtime data (LLM cache and usage log)
 .opspilot/
 
+# Recorded incidents (large; a few small samples are committed with git add -f)
+eval/snapshots/*.sqlite
+eval/snapshots/*.partial
+
 # Environment variables
 .env
 .env.*
