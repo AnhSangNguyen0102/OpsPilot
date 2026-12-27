@@ -1,0 +1,9 @@
+incident_id: postgres-latency
+split: test
+scenario: postgres_latency
+category: dependency_latency
+root_cause_component: postgres
+root_cause_reason: >-
+  +200 ms on every Postgres reply (several per query), for orders and inventory
+is_false_alarm: false
+correct_action: no_action_monitor

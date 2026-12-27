@@ -1,0 +1,9 @@
+incident_id: orders-errors-15
+split: test
+scenario: orders_errors_15
+category: app_bug
+root_cause_component: orders
+root_cause_reason: >-
+  15% of orders requests fail with HTTP 500 and a ZeroDivisionError
+is_false_alarm: false
+correct_action: rollback_deploy

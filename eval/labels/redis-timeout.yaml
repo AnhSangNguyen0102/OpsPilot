@@ -1,0 +1,9 @@
+incident_id: redis-timeout
+split: test
+scenario: redis_timeout
+category: dependency_latency
+root_cause_component: redis
+root_cause_reason: >-
+  Redis stops answering; inventory times out after 2 s and falls back to Postgres
+is_false_alarm: false
+correct_action: no_action_monitor

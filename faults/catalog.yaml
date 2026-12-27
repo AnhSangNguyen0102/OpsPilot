@@ -36,6 +36,30 @@ scenarios:
     expected_action: rollback_deploy
     app: { service: inventory, config: { latency_ms: 1500 } }
 
+  - name: payments_errors_50
+    category: app_bug
+    description: half of payments requests fail with HTTP 500; orders answers 502
+    expected_action: rollback_deploy
+    app: { service: payments, config: { error_rate: 0.5 } }
+
+  - name: inventory_errors_30
+    category: app_bug
+    description: 30% of inventory requests fail with HTTP 500; orders answers 502
+    expected_action: rollback_deploy
+    app: { service: inventory, config: { error_rate: 0.3 } }
+
+  - name: orders_slow_handler
+    category: app_bug
+    description: orders spends 1.5 s inside every request; its dependencies stay fast
+    expected_action: rollback_deploy
+    app: { service: orders, config: { latency_ms: 1500 } }
+
+  - name: payments_slow_handler
+    category: app_bug
+    description: payments spends 1.2 s inside every request; the provider stays fast
+    expected_action: rollback_deploy
+    app: { service: payments, config: { latency_ms: 1200 } }
+
   # --- 2. dependency_latency -------------------------------------------------------
   - name: redis_latency
     category: dependency_latency
@@ -67,6 +91,24 @@ scenarios:
     expected_action: no_action_monitor
     toxic: { proxy: postgres, type: latency, attributes: { latency: 200 } }
 
+  - name: redis_latency_2000
+    category: dependency_latency
+    description: +2000 ms on every Redis reply, at the edge of the client timeout
+    expected_action: no_action_monitor
+    toxic: { proxy: redis, type: latency, attributes: { latency: 2000 } }
+
+  - name: payment_provider_latency_1200
+    category: dependency_latency
+    description: +1200 ms on every reply of the external payment provider
+    expected_action: no_action_monitor
+    toxic: { proxy: payment_provider, type: latency, attributes: { latency: 1200 } }
+
+  - name: postgres_latency_80
+    category: dependency_latency
+    description: +80 ms on every Postgres reply (several per query), for orders and inventory
+    expected_action: no_action_monitor
+    toxic: { proxy: postgres, type: latency, attributes: { latency: 80 } }
+
   # --- 3. resource_oom -------------------------------------------------------------
   - name: inventory_memory_leak
     category: resource_oom
@@ -79,6 +121,24 @@ scenarios:
     description: a release sets the inventory memory limit to 48 MiB; new pods are OOMKilled at start
     expected_action: rollback_deploy
     k8s: { deployment: inventory, action: memory_limit, memory_limit: 48Mi }
+
+  - name: orders_memory_leak
+    category: resource_oom
+    description: orders keeps 5 MiB per request; under load it reaches its limit and is OOMKilled
+    expected_action: restart_pods
+    app: { service: orders, config: { leak_kib_per_request: 5120 } }
+
+  - name: payments_memory_leak
+    category: resource_oom
+    description: payments keeps 5 MiB per request; under load it reaches its limit and is OOMKilled
+    expected_action: restart_pods
+    app: { service: payments, config: { leak_kib_per_request: 5120 } }
+
+  - name: orders_low_memory_limit
+    category: resource_oom
+    description: a release sets the orders memory limit to 48 MiB; new pods are OOMKilled at start
+    expected_action: rollback_deploy
+    k8s: { deployment: orders, action: memory_limit, memory_limit: 48Mi }
 
   # --- 4. k8s_config ---------------------------------------------------------------
   - name: orders_bad_image_tag
@@ -103,6 +163,38 @@ scenarios:
     expected_action: scale_replicas
     k8s: { deployment: payments, action: scale, replicas: 0 }
 
+  - name: payments_bad_image_tag
+    category: k8s_config
+    description: a release points payments at an image tag that does not exist
+    expected_action: rollback_deploy
+    k8s: { deployment: payments, action: image, image: "shoplite:v2-missing" }
+
+  - name: orders_bad_payments_url
+    category: k8s_config
+    description: a release sets SHOPLITE_PAYMENTS_URL of orders to a host that does not exist
+    expected_action: rollback_deploy
+    k8s:
+      deployment: orders
+      action: env
+      env_name: SHOPLITE_PAYMENTS_URL
+      env_value: http://payments-v2:8000
+
+  - name: payments_bad_provider_url
+    category: k8s_config
+    description: a release sets SHOPLITE_PAYMENT_PROVIDER_URL of payments to a wrong port
+    expected_action: rollback_deploy
+    k8s:
+      deployment: payments
+      action: env
+      env_name: SHOPLITE_PAYMENT_PROVIDER_URL
+      env_value: http://toxiproxy:18001
+
+  - name: inventory_scaled_to_zero
+    category: k8s_config
+    description: inventory is scaled to 0 replicas; every order times out
+    expected_action: scale_replicas
+    k8s: { deployment: inventory, action: scale, replicas: 0 }
+
   # --- 5. db_pool -----------------------------------------------------------------
   - name: orders_db_pool_exhausted
     category: db_pool
@@ -116,9 +208,56 @@ scenarios:
     expected_action: restart_pods
     app: { service: inventory, config: { db_pool_size: 2, db_hold_ms: 2000 } }
 
+  - name: orders_db_pool_tight
+    category: db_pool
+    description: orders pool shrinks to 3 connections, each held 1.5 s
+    expected_action: restart_pods
+    app: { service: orders, config: { db_pool_size: 3, db_hold_ms: 1500 } }
+
+  - name: inventory_db_pool_single
+    category: db_pool
+    description: inventory pool shrinks to 1 connection, held 1 s
+    expected_action: restart_pods
+    app: { service: inventory, config: { db_pool_size: 1, db_hold_ms: 1000 } }
+
   # --- 6. false_alarm --------------------------------------------------------------
   - name: load_spike
     category: false_alarm
     description: 5x traffic for 2 minutes (+24 Locust users on top of 6); nothing is broken
     expected_action: no_action_monitor
     load: { users: 24, duration_s: 120 }
+
+  # load_spike stays below the 800 ms threshold and raises no alert; this one crosses it.
+  - name: load_spike_large
+    category: false_alarm
+    description: 16x traffic for 4 minutes (+90 Locust users on top of 6); nothing is broken
+    expected_action: no_action_monitor
+    load: { users: 90, duration_s: 240 }
+
+  - name: orders_error_blip
+    category: false_alarm
+    description: 30% of orders requests fail for 45 s, then the service recovers by itself
+    expected_action: no_action_monitor
+    clear_after_s: 45
+    app: { service: orders, config: { error_rate: 0.3 } }
+
+  - name: payments_error_blip
+    category: false_alarm
+    description: 40% of payments requests fail for 45 s, then the service recovers by itself
+    expected_action: no_action_monitor
+    clear_after_s: 45
+    app: { service: payments, config: { error_rate: 0.4 } }
+
+  - name: redis_latency_blip
+    category: false_alarm
+    description: +1000 ms on Redis for 75 s, then normal again
+    expected_action: no_action_monitor
+    clear_after_s: 75
+    toxic: { proxy: redis, type: latency, attributes: { latency: 1000 } }
+
+  - name: payment_provider_blip
+    category: false_alarm
+    description: +1500 ms on the payment provider for 75 s, then normal again
+    expected_action: no_action_monitor
+    clear_after_s: 75
+    toxic: { proxy: payment_provider, type: latency, attributes: { latency: 1500 } }

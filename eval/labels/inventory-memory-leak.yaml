@@ -1,0 +1,9 @@
+incident_id: inventory-memory-leak
+split: dev
+scenario: inventory_memory_leak
+category: resource_oom
+root_cause_component: inventory
+root_cause_reason: >-
+  inventory keeps 5 MiB per request; under load it reaches its limit and is OOMKilled
+is_false_alarm: false
+correct_action: restart_pods

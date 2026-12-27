@@ -1,0 +1,9 @@
+incident_id: orders-bad-inventory-url
+split: test
+scenario: orders_bad_inventory_url
+category: k8s_config
+root_cause_component: orders
+root_cause_reason: >-
+  a release sets SHOPLITE_INVENTORY_URL of orders to a host that does not exist
+is_false_alarm: false
+correct_action: rollback_deploy

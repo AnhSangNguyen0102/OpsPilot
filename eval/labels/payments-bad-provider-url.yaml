@@ -1,0 +1,9 @@
+incident_id: payments-bad-provider-url
+split: test
+scenario: payments_bad_provider_url
+category: k8s_config
+root_cause_component: payments
+root_cause_reason: >-
+  a release sets SHOPLITE_PAYMENT_PROVIDER_URL of payments to a wrong port
+is_false_alarm: false
+correct_action: rollback_deploy

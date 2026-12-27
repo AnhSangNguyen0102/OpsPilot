@@ -1,0 +1,9 @@
+incident_id: redis-latency-blip
+split: test
+scenario: redis_latency_blip
+category: false_alarm
+root_cause_component: null
+root_cause_reason: >-
+  +1000 ms on Redis for 75 s, then normal again
+is_false_alarm: true
+correct_action: no_action_monitor

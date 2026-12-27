@@ -1,0 +1,9 @@
+incident_id: redis-latency-2000
+split: test
+scenario: redis_latency_2000
+category: dependency_latency
+root_cause_component: redis
+root_cause_reason: >-
+  +2000 ms on every Redis reply, at the edge of the client timeout
+is_false_alarm: false
+correct_action: no_action_monitor

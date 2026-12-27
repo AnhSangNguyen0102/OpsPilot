@@ -1,0 +1,9 @@
+incident_id: payment-provider-latency
+split: test
+scenario: payment_provider_latency
+category: dependency_latency
+root_cause_component: payment-provider
+root_cause_reason: >-
+  +2000 ms on every reply of the external payment provider
+is_false_alarm: false
+correct_action: no_action_monitor

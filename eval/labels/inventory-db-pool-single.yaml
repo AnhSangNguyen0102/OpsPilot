@@ -1,0 +1,9 @@
+incident_id: inventory-db-pool-single
+split: test
+scenario: inventory_db_pool_single
+category: db_pool
+root_cause_component: inventory
+root_cause_reason: >-
+  inventory pool shrinks to 1 connection, held 1 s
+is_false_alarm: false
+correct_action: restart_pods
