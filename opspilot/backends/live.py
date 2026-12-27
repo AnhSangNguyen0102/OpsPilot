@@ -137,6 +137,27 @@ class LiveBackend:
             )
         return series
 
+    def raw_samples(self, selector: str, start: datetime, end: datetime) -> list[Series]:
+        """Samples as scraped, with their own timestamps (for eval/record.py)."""
+        seconds = max(1, math.ceil((end - start).total_seconds()))
+        data = self._get(
+            self._prometheus,
+            "Prometheus",
+            "/api/v1/query",
+            {"query": f"{selector}[{seconds}s]", "time": end.timestamp()},
+        )
+        return [
+            Series(
+                labels=item["metric"],
+                points=[
+                    (datetime.fromtimestamp(float(ts), UTC), float(v))
+                    for ts, v in item.get("values", [])
+                    if math.isfinite(float(v)) and float(ts) >= start.timestamp()
+                ],
+            )
+            for item in data.get("result", [])
+        ]
+
     def query_logs(
         self, logql: str, start: datetime, end: datetime, limit: int = 100
     ) -> list[LogLine]:
