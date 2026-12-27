@@ -1,0 +1,9 @@
+incident_id: orders-bad-image-tag
+split: dev
+scenario: orders_bad_image_tag
+category: k8s_config
+root_cause_component: orders
+root_cause_reason: >-
+  a release points orders at an image tag that does not exist (ImagePullBackOff)
+is_false_alarm: false
+correct_action: rollback_deploy

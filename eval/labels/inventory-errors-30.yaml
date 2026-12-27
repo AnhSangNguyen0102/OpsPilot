@@ -1,0 +1,9 @@
+incident_id: inventory-errors-30
+split: test
+scenario: inventory_errors_30
+category: app_bug
+root_cause_component: inventory
+root_cause_reason: >-
+  30% of inventory requests fail with HTTP 500; orders answers 502
+is_false_alarm: false
+correct_action: rollback_deploy

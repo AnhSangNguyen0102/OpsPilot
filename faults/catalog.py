@@ -66,6 +66,8 @@ class Scenario(_Strict):
     category: Category
     description: str
     expected_action: Action
+    # The fault clears by itself after this long: a blip that is over when the alert fires.
+    clear_after_s: int | None = None
     app: AppFault | None = None
     toxic: ToxicFault | None = None
     k8s: K8sFault | None = None

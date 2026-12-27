@@ -1,0 +1,9 @@
+incident_id: redis-latency
+split: dev
+scenario: redis_latency
+category: dependency_latency
+root_cause_component: redis
+root_cause_reason: >-
+  +1000 ms on every Redis reply (inventory catalog cache)
+is_false_alarm: false
+correct_action: no_action_monitor

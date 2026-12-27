@@ -1,0 +1,9 @@
+incident_id: orders-slow-handler
+split: test
+scenario: orders_slow_handler
+category: app_bug
+root_cause_component: orders
+root_cause_reason: >-
+  orders spends 1.5 s inside every request; its dependencies stay fast
+is_false_alarm: false
+correct_action: rollback_deploy
