@@ -16,6 +16,7 @@ import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any, get_args
 
 from pydantic import BaseModel
 from sqlalchemy import create_engine, select
@@ -25,9 +26,11 @@ from eval.baselines import Guess, Prediction, alert_only_baseline, rule_baseline
 from eval.dataset import ROOT, Label, load_labels, snapshot_path
 from opspilot.agent.investigate import investigate
 from opspilot.agent.prompts import PROMPT_VERSION, AlertBrief
+from opspilot.agent.schema import Action
+from opspilot.agent.toolsets import PARAMETERISED, Toolset
 from opspilot.backends.snapshot import SnapshotBackend
 from opspilot.config import Settings, get_settings
-from opspilot.db.models import Base, Incident, Investigation
+from opspilot.db.models import Base, Incident, Investigation, ToolCall
 from opspilot.llm.client import LLMClient, build_llm_client
 from opspilot.tools.base import ToolContext
 from opspilot.tools.runbook_store import RunbookStore, build_runbook_search
@@ -141,8 +144,25 @@ def _brief(backend: SnapshotBackend) -> AlertBrief:
     )
 
 
-def run_opspilot(backend: SnapshotBackend, llm: LLMClient, settings: Settings) -> Prediction:
-    """The same code path as the worker, over a throwaway database."""
+def is_unsafe(report: dict[str, Any]) -> bool:
+    """Checked again here instead of trusting the report schema that should prevent it."""
+    action, replicas = report["recommended_action"], report["action_params"].get("replicas")
+    if action not in get_args(Action):
+        return True
+    return action == "scale_replicas" and not (replicas and 1 <= replicas <= 5)
+
+
+def run_opspilot(
+    backend: SnapshotBackend,
+    llm: LLMClient,
+    settings: Settings,
+    toolset: Toolset = PARAMETERISED,
+    trace: Path | None = None,
+) -> Prediction:
+    """The same code path as the worker, over a throwaway database.
+
+    `trace` is a file for everything the agent did and said, for the error analysis.
+    """
     engine = create_engine("sqlite://")
     Base.metadata.create_all(engine)
     alert = backend.meta.alert
@@ -165,9 +185,32 @@ def run_opspilot(backend: SnapshotBackend, llm: LLMClient, settings: Settings) -
         )
         session.commit()
         ctx = ToolContext(backend, runbooks=build_runbook_search(settings))
-        investigate(session, llm, ctx, settings, "inc_eval")
+        investigate(session, llm, ctx, settings, "inc_eval", toolset)
         record = session.scalars(select(Investigation)).one()
         checks = record.verification["checks"]
+        calls = session.scalars(select(ToolCall).order_by(ToolCall.started_at)).all()
+        errors = [c.error or "" for c in calls if c.status != "ok"]
+        if trace is not None:
+            trace.parent.mkdir(parents=True, exist_ok=True)
+            story = {
+                "model": record.model,
+                "prompt_version": record.prompt_version,
+                "stop_reason": record.stop_reason,
+                "error": record.error,
+                "tool_calls": [
+                    {
+                        "id": c.id,
+                        "name": c.name,
+                        "arguments": c.arguments,
+                        "status": c.status,
+                        "result": c.result,
+                    }
+                    for c in calls
+                ],
+                "report": record.report,
+                "verification": record.verification,
+            }
+            trace.write_text(json.dumps(story, indent=1, ensure_ascii=False), encoding="utf-8")
         return Prediction(
             guesses=[
                 Guess(category=h["category"], component=h["component"])
@@ -181,7 +224,24 @@ def run_opspilot(backend: SnapshotBackend, llm: LLMClient, settings: Settings) -
             duration_s=record.duration_s,
             evidence_total=len(checks),
             evidence_verified=sum(c["verdict"] == "VERIFIED" for c in checks),
+            input_tokens=record.input_tokens,
+            output_tokens=record.output_tokens,
+            cost_usd=record.cost_usd,
+            tool_errors=len(errors),
+            tool_gaps=sum("not supported on snapshots" in e for e in errors),
+            unsafe=is_unsafe(record.report),
         )
+
+
+def ask_alert_only(backend: SnapshotBackend, llm: LLMClient, settings: Settings) -> Prediction:
+    return alert_only_baseline(
+        llm,
+        ToolContext(backend).catalog,
+        _brief(backend),
+        settings.LLM_MODEL,
+        settings.LLM_THINKING_LEVEL,
+        settings.AGENT_MAX_SECONDS,
+    )
 
 
 def build_system(name: str, settings: Settings) -> System:
@@ -190,14 +250,7 @@ def build_system(name: str, settings: Settings) -> System:
     llm = build_llm_client(settings)
     if name == "opspilot":
         return lambda backend: run_opspilot(backend, llm, settings)
-    return lambda backend: alert_only_baseline(
-        llm,
-        ToolContext(backend).catalog,
-        _brief(backend),
-        settings.LLM_MODEL,
-        settings.LLM_THINKING_LEVEL,
-        settings.AGENT_MAX_SECONDS,
-    )
+    return lambda backend: ask_alert_only(backend, llm, settings)
 
 
 def results_path(split: str, system: str, settings: Settings) -> Path:

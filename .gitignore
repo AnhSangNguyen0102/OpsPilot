@@ -25,6 +25,8 @@ venv/
 # Recorded incidents (large; a few small samples are committed with git add -f)
 eval/snapshots/*.sqlite
 eval/snapshots/*.partial
+# Full investigation traces of the experiments
+eval/traces/
 
 # Environment variables
 .env
