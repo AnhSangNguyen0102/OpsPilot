@@ -28,12 +28,12 @@ def get_k8s_events(ctx: ToolContext, args: K8sEventsArgs) -> JsonObject:
     if args.service is not None:
         ctx.check_service(args.service)
     since = ctx.now() - timedelta(minutes=args.window_min)
-    events = ctx.backend.k8s_events(args.namespace, since)
+    everything = events = ctx.backend.k8s_events(args.namespace, since)
     if args.service is not None:
         service = args.service
         events = [e for e in events if _belongs_to(e.name, service)]
     shown = events[:MAX_EVENTS]
-    return {
+    result: JsonObject = {
         "namespace": args.namespace,
         "service": args.service,
         "window_min": args.window_min,
@@ -50,6 +50,10 @@ def get_k8s_events(ctx: ToolContext, args: K8sEventsArgs) -> JsonObject:
             for e in shown
         ],
     }
+    hidden = len(everything) - len(events)
+    if hidden:
+        result["note"] = f"{hidden} more events of other services; omit service to see them"
+    return result
 
 
 class RecentDeploysArgs(ToolArgs):
@@ -110,8 +114,12 @@ def get_recent_deploys(ctx: ToolContext, args: RecentDeploysArgs) -> JsonObject:
         "rollouts": rollouts,
         "current": current,
     }
-    if not rollouts:
-        result["note"] = "no new revision of any Deployment in the window"
+    notes = [] if rollouts else ["no new revision of any Deployment in the window"]
+    stopped = [c["deployment"] for c in current if c["desired_replicas"] == 0]
+    if stopped:
+        notes.append(f"desired_replicas is 0, so nothing runs: {', '.join(map(str, stopped))}")
+    if notes:
+        result["note"] = "; ".join(notes)
     return result
 
 

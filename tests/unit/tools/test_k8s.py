@@ -53,6 +53,7 @@ def test_events_of_one_service_do_not_mix_similar_names() -> None:
     )
 
     assert [e["reason"] for e in result["events"]] == ["BackOff", "ProgressDeadlineExceeded"]
+    assert result["note"] == "2 more events of other services; omit service to see them"
 
 
 def test_no_events() -> None:
@@ -116,6 +117,7 @@ def test_recent_deploys_show_what_changed() -> None:
         }
     ]
     # Scaled to zero long ago: no rollout, but the current state shows it.
+    assert result["note"] == "desired_replicas is 0, so nothing runs: payments"
     assert result["current"] == [
         {
             "deployment": "orders",

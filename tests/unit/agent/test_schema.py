@@ -95,3 +95,24 @@ def test_a_false_alarm_changes_nothing() -> None:
     data["hypotheses"][0]["category"] = "false_alarm"
 
     assert "a false alarm needs recommended_action no_action_monitor" in problems(data)
+
+
+@pytest.mark.parametrize(
+    ("category", "component", "message"),
+    [
+        ("dependency_latency", "inventory", "the category is app_bug"),
+        ("db_pool", "postgres", "db_pool needs a service as component"),
+    ],
+)
+def test_the_category_must_fit_the_component(category: str, component: str, message: str) -> None:
+    data = draft()
+    data["hypotheses"][0] |= {"category": category, "component": component}
+
+    assert message in problems(data)
+
+
+def test_an_external_dependency_may_be_slow() -> None:
+    data = draft()
+    data["hypotheses"][0] |= {"category": "dependency_latency", "component": "payment-provider"}
+
+    assert parse_draft(json.dumps(data), ["T1"], CATALOG).hypotheses[0].category

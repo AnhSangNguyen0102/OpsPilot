@@ -244,7 +244,7 @@ class _Parser:
             if not isinstance(node, Selector):
                 raise PromqlError("subqueries are not supported on snapshots")
             range_ms = _duration_ms(self._take("duration"))
-            if self._peek()[1] == ":":
+            if self._peek()[1].startswith(":"):  # ":1m" is read as one name
                 raise PromqlError("subqueries are not supported on snapshots")
             self._expect("]")
             node = Selector(node.matchers, range_ms)

@@ -17,6 +17,7 @@ from opspilot.agent.loop import Investigation as AgentRun
 from opspilot.agent.loop import Limits
 from opspilot.agent.prompts import PROMPT_VERSION, AlertBrief
 from opspilot.agent.render import render_markdown
+from opspilot.agent.toolsets import PARAMETERISED, Toolset
 from opspilot.agent.verifier import RecordedCall, verify_report
 from opspilot.backends.live import LiveBackend
 from opspilot.config import Settings, get_settings
@@ -35,7 +36,12 @@ class IncidentNotFound(LookupError):
 
 
 def investigate(
-    session: Session, llm: LLMClient, ctx: ToolContext, settings: Settings, incident_id: str
+    session: Session,
+    llm: LLMClient,
+    ctx: ToolContext,
+    settings: Settings,
+    incident_id: str,
+    toolset: Toolset = PARAMETERISED,
 ) -> Investigation:
     """Run the agent and store the verified report. An unusable answer is stored too."""
     incident = session.get(Incident, incident_id)
@@ -47,7 +53,8 @@ def investigate(
     # Wall-clock time for the record; the agent itself reads the backend's clock.
     started_at = datetime.now(UTC)
     try:
-        with ToolRunner(ctx, session, incident_id) as runner:
+        registry = {tool.name: tool for tool in toolset.tools}
+        with ToolRunner(ctx, session, incident_id, registry=registry) as runner:
             outcome = AgentRun(
                 llm,
                 runner,
@@ -59,6 +66,7 @@ def investigate(
                     settings.AGENT_MAX_TOKENS,
                 ),
                 thinking_level=settings.LLM_THINKING_LEVEL,
+                toolset=toolset,
             ).run(
                 incident_id,
                 AlertBrief(
