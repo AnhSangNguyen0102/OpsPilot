@@ -1,6 +1,6 @@
 # ADR 0003 — Give the agent parameterised tools, not free-form PromQL and LogQL
 
-- **Status:** accepted (to be tested by the week 6 ablation)
+- **Status:** accepted; the week 6 ablation supports it only in part (see Outcome)
 - **Date:** 2026-12-22
 - **Related:** research R2, R9, tasks 3.3, 4.3, 6.1
 
@@ -74,3 +74,18 @@ How the tools are built (task 3.3):
   (`service`, `container` = Deployment name); another system needs its own catalog.
 - Seven tools is a guess at the sweet spot; with many more, choosing the tool
   becomes the hard part (open question in R2).
+
+## Outcome of the ablation (2026-12-28, preliminary)
+
+One run each over the 27 `test` incidents, `gemini-3.5-flash-lite`; two more runs are pending.
+Numbers: [docs/results/test.md](../results/test.md).
+
+- **Not confirmed: fewer query errors.** The model wrote valid PromQL almost every time (1 failed
+  call in 174) once the prompt listed the metric labels.
+- **Not shown: better accuracy.** 19/27 against 18/27, far inside the uncertainty.
+- **Confirmed: checkable evidence.** 97% of the cited values could be verified, against 56%. A
+  named field such as `p95_ms` carries its unit; a bare PromQL result does not.
+- **A new risk:** judgement built into a tool can be wrong for everyone who trusts it. `state_now`
+  misled the agent on short blips.
+
+The decision stands, for the evidence and the bounded output, no longer for accuracy.

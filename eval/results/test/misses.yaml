@@ -1,0 +1,64 @@
+# Why A and A2 missed Top-1 on the test split (task 6.3), read from the traces by hand.
+# One entry per configuration and incident, not per run. Causes are what the trace shows,
+# not a test of what would have fixed it.
+causes:
+  stale_now:
+    title: "Tool calls a blip 'slow now' after it ended"
+    text: >-
+      state_now looks back two minutes. The two latency blips were over 30 to 60 seconds before
+      the alert, so the tool reported "slow" about a system that was healthy again. The rules use
+      one minute and get both right. The error blip was still 7% in the last minute.
+  neighbour_category:
+    title: "Right component, neighbouring category"
+    text: >-
+      The component is right and the explanation plausible, but the category is another one than
+      the label's.
+  ignored_deploy:
+    title: "Saw the bad release, blamed the symptom"
+    text: The changed variable is in a tool result of the same run; the report does not mention it.
+  contradicts_data:
+    title: "Conclusion contradicts the numbers it had"
+    text: The tool results rule the answer out, and the report cites true numbers beside it.
+  missing_check:
+    title: "Did not make the deciding comparison"
+    text: One more call would have told the two explanations apart.
+
+misses:
+  - {config: a, incident: payment-provider-blip, cause: stale_now}
+  - {config: a, incident: redis-latency-blip, cause: stale_now}
+  - {config: a, incident: payments-error-blip, cause: stale_now}
+  - config: a
+    incident: orders-bad-payments-url
+    cause: ignored_deploy
+    note: SHOPLITE_PAYMENTS_URL -> http://payments-v2:8000 was in get_recent_deploys, and payments was "normal"
+  - config: a
+    incident: payments-bad-provider-url
+    cause: ignored_deploy
+    note: the provider's port changed 18000 -> 18001 in get_recent_deploys
+  - config: a
+    incident: orders-slow-handler
+    cause: contradicts_data
+    note: called it a traffic peak at rps_now 3.31 against an average of 4.59, with p95_now_ms 2425
+  - config: a
+    incident: payments-slow-handler
+    cause: contradicts_data
+    note: blamed payment-provider, whose p95_now_ms was 4.86 and state_now "normal"
+  - config: a
+    incident: orders-db-pool-tight
+    cause: missing_check
+    note: never asked how fast postgres is for inventory (7 ms), so a slow database looked likely
+  - {config: a2, incident: payment-provider-blip, cause: stale_now}
+  - {config: a2, incident: redis-latency-blip, cause: stale_now}
+  - {config: a2, incident: payments-error-blip, cause: stale_now}
+  - config: a2
+    incident: inventory-low-memory-limit
+    cause: neighbour_category
+    note: k8s_config instead of resource_oom; names the 192Mi -> 48Mi release and the right rollback
+  - config: a2
+    incident: orders-low-memory-limit
+    cause: neighbour_category
+    note: k8s_config instead of resource_oom; names the 192Mi -> 48Mi release and the right rollback
+  - config: a2
+    incident: orders-db-pool-tight
+    cause: neighbour_category
+    note: app_bug instead of db_pool; saw that postgres is fast for inventory

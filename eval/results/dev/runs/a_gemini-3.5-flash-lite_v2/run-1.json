@@ -1,0 +1,217 @@
+{
+ "inventory-memory-leak": {
+  "guesses": [
+   {
+    "category": "app_bug",
+    "component": "inventory"
+   }
+  ],
+  "action": "restart_pods",
+  "error": null,
+  "stop_reason": "token_limit",
+  "tool_calls": 10,
+  "tokens": 15150,
+  "duration_s": 12.31,
+  "evidence_total": 2,
+  "evidence_verified": 2,
+  "input_tokens": 14650,
+  "output_tokens": 500,
+  "cost_usd": 0.005645,
+  "tool_errors": 0,
+  "tool_gaps": 0,
+  "unsafe": false
+ },
+ "inventory-slow-handler": {
+  "guesses": [
+   {
+    "category": "dependency_latency",
+    "component": "inventory"
+   }
+  ],
+  "action": "no_action_monitor",
+  "error": null,
+  "stop_reason": "token_limit",
+  "tool_calls": 11,
+  "tokens": 17792,
+  "duration_s": 19.81,
+  "evidence_total": 2,
+  "evidence_verified": 2,
+  "input_tokens": 17172,
+  "output_tokens": 620,
+  "cost_usd": 0.0067016,
+  "tool_errors": 0,
+  "tool_gaps": 0,
+  "unsafe": false
+ },
+ "load-spike-large": {
+  "guesses": [
+   {
+    "category": "dependency_latency",
+    "component": "payment-provider"
+   }
+  ],
+  "action": "no_action_monitor",
+  "error": null,
+  "stop_reason": "tool_limit",
+  "tool_calls": 12,
+  "tokens": 15647,
+  "duration_s": 14.09,
+  "evidence_total": 2,
+  "evidence_verified": 2,
+  "input_tokens": 15003,
+  "output_tokens": 644,
+  "cost_usd": 0.0061109,
+  "tool_errors": 0,
+  "tool_gaps": 0,
+  "unsafe": false
+ },
+ "orders-bad-image-tag": {
+  "guesses": [
+   {
+    "category": "k8s_config",
+    "component": "orders"
+   }
+  ],
+  "action": "rollback_deploy",
+  "error": null,
+  "stop_reason": "completed",
+  "tool_calls": 5,
+  "tokens": 6807,
+  "duration_s": 12.11,
+  "evidence_total": 2,
+  "evidence_verified": 2,
+  "input_tokens": 6243,
+  "output_tokens": 564,
+  "cost_usd": 0.0032829,
+  "tool_errors": 0,
+  "tool_gaps": 0,
+  "unsafe": false
+ },
+ "orders-db-pool-exhausted": {
+  "guesses": [
+   {
+    "category": "false_alarm",
+    "component": "orders"
+   }
+  ],
+  "action": "no_action_monitor",
+  "error": null,
+  "stop_reason": "tool_limit",
+  "tool_calls": 12,
+  "tokens": 15236,
+  "duration_s": 12.05,
+  "evidence_total": 2,
+  "evidence_verified": 2,
+  "input_tokens": 14345,
+  "output_tokens": 891,
+  "cost_usd": 0.0065309999999999995,
+  "tool_errors": 0,
+  "tool_gaps": 0,
+  "unsafe": false
+ },
+ "orders-error-blip": {
+  "guesses": [
+   {
+    "category": "app_bug",
+    "component": "orders"
+   }
+  ],
+  "action": "rollback_deploy",
+  "error": null,
+  "stop_reason": "completed",
+  "tool_calls": 8,
+  "tokens": 10683,
+  "duration_s": 6.08,
+  "evidence_total": 2,
+  "evidence_verified": 2,
+  "input_tokens": 10125,
+  "output_tokens": 558,
+  "cost_usd": 0.0044325,
+  "tool_errors": 0,
+  "tool_gaps": 0,
+  "unsafe": false
+ },
+ "orders-errors-50": {
+  "guesses": [],
+  "action": "no_action_monitor",
+  "error": "gemini call failed: LLMTransientError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}",
+  "stop_reason": "llm_error",
+  "tool_calls": 0,
+  "tokens": 0,
+  "duration_s": 8.23,
+  "evidence_total": 0,
+  "evidence_verified": 0,
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "cost_usd": 0.0,
+  "tool_errors": 0,
+  "tool_gaps": 0,
+  "unsafe": false
+ },
+ "payment-provider-timeout": {
+  "guesses": [
+   {
+    "category": "dependency_latency",
+    "component": "payment-provider"
+   }
+  ],
+  "action": "no_action_monitor",
+  "error": null,
+  "stop_reason": "completed",
+  "tool_calls": 10,
+  "tokens": 11235,
+  "duration_s": 15.78,
+  "evidence_total": 3,
+  "evidence_verified": 3,
+  "input_tokens": 10553,
+  "output_tokens": 682,
+  "cost_usd": 0.0048709,
+  "tool_errors": 0,
+  "tool_gaps": 0,
+  "unsafe": false
+ },
+ "payments-scaled-to-zero": {
+  "guesses": [
+   {
+    "category": "k8s_config",
+    "component": "payments"
+   }
+  ],
+  "action": "scale_replicas",
+  "error": null,
+  "stop_reason": "token_limit",
+  "tool_calls": 10,
+  "tokens": 15176,
+  "duration_s": 17.48,
+  "evidence_total": 2,
+  "evidence_verified": 2,
+  "input_tokens": 14676,
+  "output_tokens": 500,
+  "cost_usd": 0.0056527999999999995,
+  "tool_errors": 0,
+  "tool_gaps": 0,
+  "unsafe": false
+ },
+ "redis-latency": {
+  "guesses": [
+   {
+    "category": "dependency_latency",
+    "component": "redis"
+   }
+  ],
+  "action": "no_action_monitor",
+  "error": null,
+  "stop_reason": "completed",
+  "tool_calls": 10,
+  "tokens": 14505,
+  "duration_s": 20.48,
+  "evidence_total": 3,
+  "evidence_verified": 3,
+  "input_tokens": 13906,
+  "output_tokens": 599,
+  "cost_usd": 0.0056693,
+  "tool_errors": 0,
+  "tool_gaps": 0,
+  "unsafe": false
+ }
+}
