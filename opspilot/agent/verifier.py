@@ -63,7 +63,7 @@ def _dimension_of_field(name: str) -> str:
         return "memory"
     if name.endswith("_millicores"):
         return "cpu"
-    if name in {"rps_avg", "rps_peak", "call_rate"}:
+    if name in {"rps_avg", "rps_peak", "rps_now", "call_rate"}:
         return "rate"
     return "number"
 

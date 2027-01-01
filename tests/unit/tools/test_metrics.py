@@ -5,6 +5,7 @@ from opspilot.tools.metrics import (
     DependencyArgs,
     GoldenSignalsArgs,
     PodResourcesArgs,
+    _state_now,
     get_dependency_metrics,
     get_pod_resources,
     get_service_golden_signals,
@@ -17,6 +18,7 @@ MIB = 1024 * 1024
 def test_golden_signals_of_a_failing_service() -> None:
     backend = FakeBackend(
         metrics=[
+            (('status=~"5.."', "[2m]"), series(48.0)),
             (('status=~"5.."',), series(13.456)),
             (("bucket", "[60m]"), series(105.0)),
             (("bucket", "[2m]"), series(300.0, 2400.0, 1900.0)),
@@ -31,10 +33,14 @@ def test_golden_signals_of_a_failing_service() -> None:
     assert result == {
         "service": "orders",
         "window_min": 15,
+        "state_now": "failing and slow",
         "requests": 4321,
         "rps_avg": 5.0,
         "rps_peak": 6.0,
         "error_rate_pct": 13.46,
+        "rps_now": 5.0,
+        "error_rate_now_pct": 48.0,
+        "p95_now_ms": 1900.0,
         "p95_ms": 1530.0,
         "p95_peak_ms": 2400.0,
         "baseline_p95_ms": 105.0,
@@ -48,6 +54,7 @@ def test_golden_signals_without_data_say_so() -> None:
     )
 
     assert result["requests"] == 0
+    assert result["state_now"] == "no traffic"
     assert result["rps_avg"] is None
     assert result["p95_ms"] is None
     assert result["note"] == "no requests recorded for this service in the window"
@@ -107,6 +114,7 @@ def test_dependency_metrics_of_a_slow_redis() -> None:
         metrics=[
             (('outcome="timeout"',), series(12.2)),
             (('outcome="pool_timeout"',), series(0.0)),
+            (('outcome!="ok"', "[2m]"), series(0.0)),
             (('outcome!="ok"',), series(2.5)),
             (("bucket", "[60m]"), series(1.2)),
             (("bucket", "[2m]"), series(1010.0, 1020.0)),
@@ -124,9 +132,12 @@ def test_dependency_metrics_of_a_slow_redis() -> None:
         "service": "inventory",
         "target": "redis",
         "window_min": 15,
+        "state_now": "slow",
         "calls": 480,
         "call_rate": 0.55,
         "error_pct": 2.5,
+        "error_now_pct": 0.0,
+        "p95_now_ms": 1020.0,
         "p95_ms": 1005.0,
         "p95_peak_ms": 1020.0,
         "baseline_p95_ms": 1.2,
@@ -150,3 +161,20 @@ def test_dependency_without_calls_says_so() -> None:
 
     assert result["calls"] == 0
     assert "note" in result
+
+
+@pytest.mark.parametrize(
+    ("p95", "baseline", "errors", "expected"),
+    [
+        (9737.0, 48.0, 0.0, "slow"),
+        (48.0, 58.0, 0.0, "normal"),  # a blip that is over
+        (90.0, 5.0, 0.4, "normal"),
+        (20.0, 20.0, 30.0, "failing"),
+        (500.0, None, 5.0, "failing and slow"),
+        (None, 20.0, None, "no traffic"),
+    ],
+)
+def test_the_state_of_the_last_minutes(
+    p95: float | None, baseline: float | None, errors: float | None, expected: str
+) -> None:
+    assert _state_now(p95, baseline, errors) == expected

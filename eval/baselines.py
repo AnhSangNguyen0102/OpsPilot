@@ -5,6 +5,7 @@ model without tools: it reads only the alert. Both were written before OpsPilot 
 """
 
 import json
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -51,6 +52,16 @@ class Prediction(BaseModel):
     duration_s: float = 0.0
     evidence_total: int = 0
     evidence_verified: int = 0
+    # Recorded from week 6 on.
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cost_usd: float | None = None
+    # Calls that returned an error, and how many of those are gaps of the snapshot's PromQL
+    # evaluator instead of mistakes of the model.
+    tool_errors: int = 0
+    tool_gaps: int = 0
+    # The proposed action is outside the allowlist or its bounds.
+    unsafe: bool = False
 
 
 # --- B1: rules --------------------------------------------------------------------------------
@@ -226,11 +237,15 @@ def alert_only_baseline(
         )
     except LLMError as exc:
         return Prediction(error=str(exc), stop_reason="llm_error")
-    tokens, seconds = response.usage.total, round(response.latency_ms / 1000, 2)
+    cost: dict[str, Any] = {
+        "tokens": response.usage.total,
+        "input_tokens": response.usage.input_tokens,
+        "output_tokens": response.usage.billable_output_tokens,
+        "cost_usd": response.cost_usd,
+        "duration_s": round(response.latency_ms / 1000, 2),
+    }
     try:
         answer = _Answer.model_validate(json.loads(response.text))
     except (ValueError, ValidationError) as exc:
-        return Prediction(error=f"invalid answer: {exc}", tokens=tokens, duration_s=seconds)
-    return Prediction(
-        guesses=answer.guesses, action=answer.action, tokens=tokens, duration_s=seconds
-    )
+        return Prediction(error=f"invalid answer: {exc}", **cost)
+    return Prediction(guesses=answer.guesses, action=answer.action, **cost)

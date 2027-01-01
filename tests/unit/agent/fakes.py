@@ -13,6 +13,7 @@ from opspilot.llm.usage import UsageLog, connect
 def draft(tool_call_id: str = "T1", value: float | str = 13.0) -> dict[str, Any]:
     """A valid report of the model."""
     return {
+        "analysis": "orders fails now while its dependencies are normal",
         "is_false_alarm": False,
         "hypotheses": [
             {

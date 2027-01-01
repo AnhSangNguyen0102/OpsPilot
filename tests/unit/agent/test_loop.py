@@ -146,6 +146,19 @@ def test_gives_up_after_two_repairs(runner: ToolRunner) -> None:
     assert result.report.recommended_action == "no_action_monitor"
 
 
+def test_a_misfit_category_is_sent_back_but_kept_as_a_last_resort(runner: ToolRunner) -> None:
+    misfit = draft()
+    misfit["hypotheses"][0]["category"] = "dependency_latency"
+    model = ScriptedModel(tool_turn(), answer(misfit))
+
+    result = run(model, runner)
+
+    assert "the category is app_bug" in model.requests[2].messages[-1].text
+    assert len(model.requests) == 4
+    assert result.error is None
+    assert result.report.hypotheses[0].category == "dependency_latency"
+
+
 def test_a_report_without_any_tool_call_is_refused(runner: ToolRunner) -> None:
     model = ScriptedModel(answer(draft()), tool_turn(), answer(draft()))
 

@@ -1,0 +1,217 @@
+{
+ "inventory-memory-leak": {
+  "guesses": [
+   {
+    "category": "resource_oom",
+    "component": "inventory"
+   }
+  ],
+  "action": "restart_pods",
+  "error": null,
+  "stop_reason": "tool_limit",
+  "tool_calls": 12,
+  "tokens": 13072,
+  "duration_s": 8.91,
+  "evidence_total": 4,
+  "evidence_verified": 4,
+  "input_tokens": 11820,
+  "output_tokens": 1252,
+  "cost_usd": 0.0048330000000000005,
+  "tool_errors": 0,
+  "tool_gaps": 0,
+  "unsafe": false
+ },
+ "inventory-slow-handler": {
+  "guesses": [
+   {
+    "category": "app_bug",
+    "component": "inventory"
+   }
+  ],
+  "action": "restart_pods",
+  "error": null,
+  "stop_reason": "tool_limit",
+  "tool_calls": 12,
+  "tokens": 16069,
+  "duration_s": 14.41,
+  "evidence_total": 4,
+  "evidence_verified": 4,
+  "input_tokens": 14217,
+  "output_tokens": 1852,
+  "cost_usd": 0.00633225,
+  "tool_errors": 0,
+  "tool_gaps": 0,
+  "unsafe": false
+ },
+ "load-spike-large": {
+  "guesses": [
+   {
+    "category": "dependency_latency",
+    "component": "postgres"
+   }
+  ],
+  "action": "no_action_monitor",
+  "error": null,
+  "stop_reason": "token_limit",
+  "tool_calls": 9,
+  "tokens": 15722,
+  "duration_s": 16.28,
+  "evidence_total": 3,
+  "evidence_verified": 3,
+  "input_tokens": 14442,
+  "output_tokens": 1280,
+  "cost_usd": 0.0055305,
+  "tool_errors": 1,
+  "tool_gaps": 0,
+  "unsafe": false
+ },
+ "orders-bad-image-tag": {
+  "guesses": [
+   {
+    "category": "k8s_config",
+    "component": "orders"
+   }
+  ],
+  "action": "rollback_deploy",
+  "error": null,
+  "stop_reason": "llm_error",
+  "tool_calls": 4,
+  "tokens": 6661,
+  "duration_s": 37.08,
+  "evidence_total": 3,
+  "evidence_verified": 3,
+  "input_tokens": 5880,
+  "output_tokens": 781,
+  "cost_usd": 0.0026414999999999998,
+  "tool_errors": 0,
+  "tool_gaps": 0,
+  "unsafe": false
+ },
+ "orders-db-pool-exhausted": {
+  "guesses": [],
+  "action": "no_action_monitor",
+  "error": "gemini call failed: ReadTimeout: The read operation timed out",
+  "stop_reason": "llm_error",
+  "tool_calls": 0,
+  "tokens": 0,
+  "duration_s": 30.89,
+  "evidence_total": 0,
+  "evidence_verified": 0,
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "cost_usd": 0.0,
+  "tool_errors": 0,
+  "tool_gaps": 0,
+  "unsafe": false
+ },
+ "orders-error-blip": {
+  "guesses": [
+   {
+    "category": "app_bug",
+    "component": "orders"
+   }
+  ],
+  "action": "no_action_monitor",
+  "error": null,
+  "stop_reason": "completed",
+  "tool_calls": 7,
+  "tokens": 7247,
+  "duration_s": 4.7,
+  "evidence_total": 3,
+  "evidence_verified": 3,
+  "input_tokens": 6414,
+  "output_tokens": 833,
+  "cost_usd": 0.002853,
+  "tool_errors": 0,
+  "tool_gaps": 0,
+  "unsafe": false
+ },
+ "orders-errors-50": {
+  "guesses": [
+   {
+    "category": "app_bug",
+    "component": "orders"
+   }
+  ],
+  "action": "no_action_monitor",
+  "error": null,
+  "stop_reason": "completed",
+  "tool_calls": 7,
+  "tokens": 6922,
+  "duration_s": 4.33,
+  "evidence_total": 2,
+  "evidence_verified": 2,
+  "input_tokens": 6201,
+  "output_tokens": 721,
+  "cost_usd": 0.00263175,
+  "tool_errors": 0,
+  "tool_gaps": 0,
+  "unsafe": false
+ },
+ "payment-provider-timeout": {
+  "guesses": [
+   {
+    "category": "dependency_latency",
+    "component": "payment-provider"
+   }
+  ],
+  "action": "no_action_monitor",
+  "error": null,
+  "stop_reason": "tool_limit",
+  "tool_calls": 12,
+  "tokens": 17039,
+  "duration_s": 26.36,
+  "evidence_total": 3,
+  "evidence_verified": 3,
+  "input_tokens": 15795,
+  "output_tokens": 1244,
+  "cost_usd": 0.0058147500000000005,
+  "tool_errors": 0,
+  "tool_gaps": 0,
+  "unsafe": false
+ },
+ "payments-scaled-to-zero": {
+  "guesses": [
+   {
+    "category": "k8s_config",
+    "component": "payments"
+   }
+  ],
+  "action": "scale_replicas",
+  "error": null,
+  "stop_reason": "token_limit",
+  "tool_calls": 9,
+  "tokens": 16137,
+  "duration_s": 9.66,
+  "evidence_total": 3,
+  "evidence_verified": 3,
+  "input_tokens": 14936,
+  "output_tokens": 1201,
+  "cost_usd": 0.0055355000000000005,
+  "tool_errors": 0,
+  "tool_gaps": 0,
+  "unsafe": false
+ },
+ "redis-latency": {
+  "guesses": [
+   {
+    "category": "dependency_latency",
+    "component": "redis"
+   }
+  ],
+  "action": "restart_pods",
+  "error": null,
+  "stop_reason": "token_limit",
+  "tool_calls": 11,
+  "tokens": 21991,
+  "duration_s": 14.75,
+  "evidence_total": 4,
+  "evidence_verified": 4,
+  "input_tokens": 19212,
+  "output_tokens": 2779,
+  "cost_usd": 0.0089715,
+  "tool_errors": 1,
+  "tool_gaps": 0,
+  "unsafe": false
+ }
+}

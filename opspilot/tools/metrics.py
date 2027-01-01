@@ -44,6 +44,22 @@ def _count(value: float | None) -> int:
     return round(value) if value is not None else 0
 
 
+def _state_now(p95_ms: float | None, baseline_ms: float | None, error_pct: float | None) -> str:
+    """The last two minutes against the baseline, in words.
+
+    Small models misread a list of latencies: they quote p95_now_ms 9737 and call the problem
+    over. The thresholds are far from the noise of a healthy ShopLite.
+    """
+    if p95_ms is None and error_pct is None:
+        return "no traffic"
+    problems = []
+    if error_pct is not None and error_pct > 1:
+        problems.append("failing")
+    if p95_ms is not None and p95_ms > max(100.0, 3 * (baseline_ms or 0.0)):
+        problems.append("slow")
+    return " and ".join(problems) or "normal"
+
+
 class GoldenSignalsArgs(ToolArgs):
     service: str = Field(description="ShopLite service, from the catalog.")
     window_min: int = Field(default=15, ge=1, le=180, description="Minutes before now.")
@@ -65,23 +81,33 @@ def get_service_golden_signals(ctx: ToolContext, args: GoldenSignalsArgs) -> Jso
 
     rps = _values(ctx, f"sum(rate(http_requests_total{{{sel}}}[2m]))", start, end, step)
     total = _instant(ctx, f"sum(increase(http_requests_total{{{sel}}}[{w}]))", end)
-    errors_pct = _instant(
-        ctx,
-        f'100 * (sum(increase(http_requests_total{{{sel},status=~"5.."}}[{w}])) or vector(0))'
-        f" / sum(increase(http_requests_total{{{sel}}}[{w}]))",
-        end,
-    )
+
+    def errors(window: str) -> str:
+        return (
+            f'100 * (sum(increase(http_requests_total{{{sel},status=~"5.."}}[{window}]))'
+            f" or vector(0)) / sum(increase(http_requests_total{{{sel}}}[{window}]))"
+        )
+
+    errors_pct = _instant(ctx, errors(w), end)
+    baseline = _instant(ctx, p95("60m"), start)
+    p95_now, errors_now = _instant(ctx, p95("2m"), end), _instant(ctx, errors("2m"), end)
     result: JsonObject = {
         "service": args.service,
         "window_min": args.window_min,
+        "state_now": _state_now(p95_now, baseline, errors_now),
         "requests": _count(total),
         "rps_avg": round2(_avg(rps)),
         "rps_peak": round2(_max(rps)),
         "error_rate_pct": round2(errors_pct),
+        # The last two minutes. A fault that began just before the alert hardly moves the
+        # window's own figures, and a blip that is over still shows in its peak.
+        "rps_now": round2(rps[-1]) if rps else None,
+        "error_rate_now_pct": round2(errors_now),
+        "p95_now_ms": round2(p95_now),
         "p95_ms": round2(_instant(ctx, p95(w), end)),
         "p95_peak_ms": round2(_max(_values(ctx, p95("2m"), start, end, step))),
         # The hour before the window: what "normal" looked like.
-        "baseline_p95_ms": round2(_instant(ctx, p95("60m"), start)),
+        "baseline_p95_ms": round2(baseline),
     }
     if not total:
         result["note"] = "no requests recorded for this service in the window"
@@ -168,22 +194,29 @@ def get_dependency_metrics(ctx: ToolContext, args: DependencyArgs) -> JsonObject
 
     rate = _values(ctx, f"sum(rate(dependency_requests_total{{{sel}}}[2m]))", start, end, step)
     calls = _instant(ctx, f"sum(increase(dependency_requests_total{{{sel}}}[{w}]))", end)
-    error_pct = _instant(
-        ctx,
-        f'100 * (sum(increase(dependency_requests_total{{{sel},outcome!="ok"}}[{w}])) or vector(0))'
-        f" / sum(increase(dependency_requests_total{{{sel}}}[{w}]))",
-        end,
-    )
+
+    def errors(window: str) -> str:
+        return (
+            f'100 * (sum(increase(dependency_requests_total{{{sel},outcome!="ok"}}[{window}]))'
+            f" or vector(0)) / sum(increase(dependency_requests_total{{{sel}}}[{window}]))"
+        )
+
+    error_pct = _instant(ctx, errors(w), end)
+    baseline = _instant(ctx, p95("60m"), start)
+    p95_now, errors_now = _instant(ctx, p95("2m"), end), _instant(ctx, errors("2m"), end)
     result: JsonObject = {
         "service": args.service,
         "target": args.target,
         "window_min": args.window_min,
+        "state_now": _state_now(p95_now, baseline, errors_now),
         "calls": _count(calls),
         "call_rate": round2(_avg(rate)),
         "error_pct": round2(error_pct),
+        "error_now_pct": round2(errors_now),
+        "p95_now_ms": round2(p95_now),
         "p95_ms": round2(_instant(ctx, p95(w), end)),
         "p95_peak_ms": round2(_max(_values(ctx, p95("2m"), start, end, step))),
-        "baseline_p95_ms": round2(_instant(ctx, p95("60m"), start)),
+        "baseline_p95_ms": round2(baseline),
         "timeout_count": outcome_count("timeout"),
         # Waits for a pooled DB connection that timed out (outcome pool_timeout).
         "pool_exhausted_count": outcome_count("pool_timeout"),
@@ -198,7 +231,8 @@ TOOLS = [
         name="get_service_golden_signals",
         description=(
             "Traffic, 5xx error rate and p95 latency of one service over the last window_min "
-            "minutes, with the p95 of the hour before as a baseline."
+            'minutes, with the p95 of the hour before as a baseline. Fields with "now" cover '
+            "the last 2 minutes."
         ),
         args=GoldenSignalsArgs,
         run=get_service_golden_signals,
@@ -217,7 +251,7 @@ TOOLS = [
         description=(
             "Calls from a service to one dependency (postgres, redis, another service, the "
             "payment provider): rate, failure share, p95 latency, timeouts and DB pool waits "
-            "that timed out."
+            'that timed out. Fields with "now" cover the last 2 minutes.'
         ),
         args=DependencyArgs,
         run=get_dependency_metrics,

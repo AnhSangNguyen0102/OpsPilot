@@ -24,6 +24,7 @@ from opspilot.agent.prompts import (
 )
 from opspilot.agent.schema import IncidentReport, ReportDraft, ReportError, parse_draft
 from opspilot.agent.schema import report_schema as _report_schema
+from opspilot.agent.toolsets import PARAMETERISED, Toolset
 from opspilot.llm.client import LLMClient
 from opspilot.llm.schemas import (
     FunctionResult,
@@ -34,9 +35,8 @@ from opspilot.llm.schemas import (
     ThinkingLevel,
     ToolSpec,
 )
-from opspilot.tools.base import JsonObject, Tool
+from opspilot.tools.base import JsonObject
 from opspilot.tools.catalog import Catalog
-from opspilot.tools.registry import ALL_TOOLS
 from opspilot.tools.runner import ToolRunner
 
 log = logging.getLogger(__name__)
@@ -47,7 +47,7 @@ MAX_REPAIRS = 2
 # Room kept for the final answer.
 FINAL_SECONDS = 20.0
 MIN_CALL_SECONDS = 10.0
-FINAL_OUTPUT_TOKENS = 2_500
+FINAL_OUTPUT_TOKENS = 1_500
 # Planning figures for a turn that calls tools: its output, and the results it brings in.
 TURN_OUTPUT_TOKENS = 800
 TURN_RESULT_TOKENS = 2_500
@@ -91,7 +91,7 @@ class Investigation:
         model: str,
         limits: Limits | None = None,
         thinking_level: ThinkingLevel | None = None,
-        tools: list[Tool] | None = None,
+        toolset: Toolset = PARAMETERISED,
         timer: Callable[[], float] = time.monotonic,
     ) -> None:
         self._llm = llm
@@ -100,8 +100,8 @@ class Investigation:
         self._model = model
         self._limits = limits or Limits()
         self._thinking_level = thinking_level
-        self._tools = tuple(ToolSpec(**t.declaration()) for t in tools or ALL_TOOLS)
-        self._system = system_prompt(catalog, self._limits.max_tool_calls)
+        self._tools = tuple(ToolSpec(**t.declaration()) for t in toolset.tools)
+        self._system = system_prompt(catalog, self._limits.max_tool_calls, toolset)
         self._schema = _report_schema()
         self._timer = timer
         self._began = timer()
@@ -208,6 +208,7 @@ class Investigation:
         stop: StopReason | None = None  # set once: from then on only answers are accepted
         repairs = 0
         error = ""
+        usable: ReportDraft | None = None  # the latest answer that is good enough
         while True:
             if stop is None:
                 stop = self._limit_reached()
@@ -215,6 +216,9 @@ class Investigation:
                     text = STOP_NOTICE.format(reason=stop.replace("_", " "))
                     self._say(Message(role="user", text=text))
             blocked = self._can_answer() if stop is not None else None
+            if blocked is not None and usable is not None:
+                report = self._to_report(incident_id, usable)
+                return self._result(report, stop or blocked, None)
             if blocked is not None:
                 error = error or f"no room left for an answer ({blocked})"
                 return self._failed(incident_id, stop or blocked, error)
@@ -244,9 +248,12 @@ class Investigation:
                         self._to_report(incident_id, draft), stop or "completed", None
                     )
                 except ReportError as exc:
-                    problems = exc.problems
+                    problems, usable = exc.problems, exc.usable or usable
             error = "invalid report: " + "; ".join(problems)
             log.info("%s: attempt %d rejected: %s", incident_id, repairs + 1, error)
+            if repairs == MAX_REPAIRS and usable is not None:
+                report = self._to_report(incident_id, usable)
+                return self._result(report, stop or "completed", None)
             if repairs == MAX_REPAIRS:
                 return self._failed(incident_id, stop or "completed", error)
             repairs += 1

@@ -19,11 +19,16 @@ Action = Literal["rollback_deploy", "scale_replicas", "restart_pods", "no_action
 
 
 class ReportError(ValueError):
-    """A model answer that is not a valid report. `problems` is shown to the model."""
+    """A model answer that is not a valid report. `problems` is shown to the model.
 
-    def __init__(self, problems: list[str]) -> None:
+    `usable` is the report when its only fault is a category that does not fit the component:
+    worth a correction, but better than no report when there is no room left for one.
+    """
+
+    def __init__(self, problems: list[str], usable: "ReportDraft | None" = None) -> None:
         super().__init__("; ".join(problems))
         self.problems = problems
+        self.usable = usable
 
 
 class _Strict(BaseModel):
@@ -60,6 +65,11 @@ class ActionParams(_Strict):
 
 
 class ReportDraft(_Strict):
+    # First on purpose: a model without room to think commits to whatever field comes first.
+    analysis: str = Field(
+        description="Before you decide: what is abnormal now, what is normal, and which "
+        "component explains both. Two to four short sentences."
+    )
     is_false_alarm: bool
     hypotheses: list[Hypothesis] = Field(
         min_length=1, max_length=3, description="Most likely first."
@@ -134,6 +144,27 @@ def draft_problems(draft: ReportDraft, citable_ids: Collection[str], catalog: Ca
     return problems
 
 
+def misfits(draft: ReportDraft, catalog: Catalog) -> list[str]:
+    """Hypotheses whose category cannot belong to their component."""
+    external = catalog.dependencies.keys() - catalog.services.keys()
+    problems = []
+    for hypothesis in draft.hypotheses:
+        where, component = f"hypothesis {hypothesis.rank}", hypothesis.component
+        if hypothesis.category == "dependency_latency" and component not in external:
+            problems.append(
+                f"{where}: dependency_latency is for {', '.join(sorted(external))}; when a "
+                "service is slow while its own dependencies are fast, the category is app_bug"
+            )
+        elif component in external and hypothesis.category not in {
+            "dependency_latency",
+            "false_alarm",
+        }:
+            problems.append(
+                f"{where}: {hypothesis.category} needs a service as component, not {component!r}"
+            )
+    return problems
+
+
 def parse_draft(text: str, citable_ids: Collection[str], catalog: Catalog) -> ReportDraft:
     """The report in a model answer. Raises ReportError listing everything wrong with it."""
     try:
@@ -147,5 +178,7 @@ def parse_draft(text: str, citable_ids: Collection[str], catalog: Catalog) -> Re
         ) from exc
     problems = draft_problems(draft, citable_ids, catalog)
     if problems:
-        raise ReportError(problems)
+        raise ReportError(problems + misfits(draft, catalog))
+    if problems := misfits(draft, catalog):
+        raise ReportError(problems, usable=draft)
     return draft

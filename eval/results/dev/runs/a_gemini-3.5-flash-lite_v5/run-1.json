@@ -1,0 +1,222 @@
+{
+ "inventory-memory-leak": {
+  "guesses": [
+   {
+    "category": "resource_oom",
+    "component": "inventory"
+   }
+  ],
+  "action": "scale_replicas",
+  "error": null,
+  "stop_reason": "token_limit",
+  "tool_calls": 9,
+  "tokens": 18481,
+  "duration_s": 10.86,
+  "evidence_total": 3,
+  "evidence_verified": 3,
+  "input_tokens": 17859,
+  "output_tokens": 622,
+  "cost_usd": 0.006912700000000001,
+  "tool_errors": 0,
+  "tool_gaps": 0,
+  "unsafe": false
+ },
+ "inventory-slow-handler": {
+  "guesses": [
+   {
+    "category": "app_bug",
+    "component": "inventory"
+   }
+  ],
+  "action": "restart_pods",
+  "error": null,
+  "stop_reason": "tool_limit",
+  "tool_calls": 12,
+  "tokens": 19515,
+  "duration_s": 10.23,
+  "evidence_total": 2,
+  "evidence_verified": 2,
+  "input_tokens": 18922,
+  "output_tokens": 593,
+  "cost_usd": 0.0071591,
+  "tool_errors": 0,
+  "tool_gaps": 0,
+  "unsafe": false
+ },
+ "load-spike-large": {
+  "guesses": [
+   {
+    "category": "false_alarm",
+    "component": "orders"
+   }
+  ],
+  "action": "no_action_monitor",
+  "error": null,
+  "stop_reason": "token_limit",
+  "tool_calls": 11,
+  "tokens": 16723,
+  "duration_s": 11.83,
+  "evidence_total": 3,
+  "evidence_verified": 3,
+  "input_tokens": 16091,
+  "output_tokens": 632,
+  "cost_usd": 0.0064073,
+  "tool_errors": 0,
+  "tool_gaps": 0,
+  "unsafe": false
+ },
+ "orders-bad-image-tag": {
+  "guesses": [
+   {
+    "category": "k8s_config",
+    "component": "orders"
+   }
+  ],
+  "action": "rollback_deploy",
+  "error": null,
+  "stop_reason": "completed",
+  "tool_calls": 5,
+  "tokens": 10775,
+  "duration_s": 8.09,
+  "evidence_total": 2,
+  "evidence_verified": 2,
+  "input_tokens": 10311,
+  "output_tokens": 464,
+  "cost_usd": 0.0042533,
+  "tool_errors": 0,
+  "tool_gaps": 0,
+  "unsafe": false
+ },
+ "orders-db-pool-exhausted": {
+  "guesses": [
+   {
+    "category": "dependency_latency",
+    "component": "postgres"
+   }
+  ],
+  "action": "no_action_monitor",
+  "error": null,
+  "stop_reason": "completed",
+  "tool_calls": 8,
+  "tokens": 10668,
+  "duration_s": 9.23,
+  "evidence_total": 2,
+  "evidence_verified": 2,
+  "input_tokens": 10119,
+  "output_tokens": 549,
+  "cost_usd": 0.0044082,
+  "tool_errors": 0,
+  "tool_gaps": 0,
+  "unsafe": false
+ },
+ "orders-error-blip": {
+  "guesses": [
+   {
+    "category": "app_bug",
+    "component": "orders"
+   }
+  ],
+  "action": "no_action_monitor",
+  "error": null,
+  "stop_reason": "completed",
+  "tool_calls": 8,
+  "tokens": 11832,
+  "duration_s": 18.66,
+  "evidence_total": 2,
+  "evidence_verified": 2,
+  "input_tokens": 11297,
+  "output_tokens": 535,
+  "cost_usd": 0.004726599999999999,
+  "tool_errors": 0,
+  "tool_gaps": 0,
+  "unsafe": false
+ },
+ "orders-errors-50": {
+  "guesses": [
+   {
+    "category": "app_bug",
+    "component": "orders"
+   }
+  ],
+  "action": "rollback_deploy",
+  "error": null,
+  "stop_reason": "completed",
+  "tool_calls": 8,
+  "tokens": 11579,
+  "duration_s": 4.94,
+  "evidence_total": 5,
+  "evidence_verified": 5,
+  "input_tokens": 10847,
+  "output_tokens": 732,
+  "cost_usd": 0.005084099999999999,
+  "tool_errors": 0,
+  "tool_gaps": 0,
+  "unsafe": false
+ },
+ "payment-provider-timeout": {
+  "guesses": [
+   {
+    "category": "dependency_latency",
+    "component": "payment-provider"
+   }
+  ],
+  "action": "no_action_monitor",
+  "error": null,
+  "stop_reason": "token_limit",
+  "tool_calls": 10,
+  "tokens": 16543,
+  "duration_s": 7.5,
+  "evidence_total": 3,
+  "evidence_verified": 3,
+  "input_tokens": 15921,
+  "output_tokens": 622,
+  "cost_usd": 0.0063313,
+  "tool_errors": 0,
+  "tool_gaps": 0,
+  "unsafe": false
+ },
+ "payments-scaled-to-zero": {
+  "guesses": [
+   {
+    "category": "k8s_config",
+    "component": "payments"
+   }
+  ],
+  "action": "scale_replicas",
+  "error": null,
+  "stop_reason": "token_limit",
+  "tool_calls": 9,
+  "tokens": 16654,
+  "duration_s": 26.89,
+  "evidence_total": 2,
+  "evidence_verified": 2,
+  "input_tokens": 16116,
+  "output_tokens": 538,
+  "cost_usd": 0.006179799999999999,
+  "tool_errors": 0,
+  "tool_gaps": 0,
+  "unsafe": false
+ },
+ "redis-latency": {
+  "guesses": [
+   {
+    "category": "dependency_latency",
+    "component": "redis"
+   }
+  ],
+  "action": "no_action_monitor",
+  "error": null,
+  "stop_reason": "token_limit",
+  "tool_calls": 10,
+  "tokens": 15631,
+  "duration_s": 6.14,
+  "evidence_total": 1,
+  "evidence_verified": 1,
+  "input_tokens": 15172,
+  "output_tokens": 459,
+  "cost_usd": 0.0056990999999999995,
+  "tool_errors": 0,
+  "tool_gaps": 0,
+  "unsafe": false
+ }
+}

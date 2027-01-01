@@ -100,7 +100,9 @@ The goal is to measure OpsPilot honestly, not just demo it:
 - **Comparisons:** two baselines (hand-written rules, LLM without tools), an ablation (parameterised tools vs free-form PromQL) and two models, each configuration run at least three times.
 - **Live check:** 3–5 end-to-end runs on a k3s cluster in Azure.
 
-First result on the 10 `dev` incidents: Top-1 is 5/10 for OpsPilot, 8/10 for the hand-written rules and 1/10 for the LLM without tools, so OpsPilot does not beat the rules yet. Details, including the cases it gets wrong: [eval/README.md](eval/README.md). The held-out `test` incidents have not been scored.
+Result on the 27 held-out `test` incidents (mean of three runs; the rules are deterministic): Top-1 is 89% for the hand-written rules, 79% and 74% for OpsPilot with two small models, and 25% for the LLM without tools. **OpsPilot does not beat the rules yet.** Details, including why it misses: [eval/README.md](eval/README.md) and [docs/results/test.md](docs/results/test.md).
+
+![Top-1 accuracy](docs/results/test-top1.png)
 
 ## Repository layout
 
@@ -114,7 +116,7 @@ opspilot/          the copilot
   executor/        planned
 shoplite/          demo services used to create incidents (planned)
 faults/            fault injection CLI (planned)
-eval/              recording, labels, baselines and scoring
+eval/              recording, labels, baselines, experiment matrix and report
 loadtest/          Locust scenarios (planned)
 deploy/terraform/  Azure VM + container registry, and the GitHub OIDC trust
 docs/              research notes, ADRs, templates, runbooks, project plan

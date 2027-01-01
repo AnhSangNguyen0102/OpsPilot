@@ -35,6 +35,10 @@ dev = [
     "pre-commit",
     "types-pyyaml>=6.0.12.20261217",
 ]
+# Charts of the experiment report (eval/report.py).
+eval = [
+    "matplotlib>=3.10",
+]
 faults = [
     "typer>=0.29.4",
 ]
