@@ -26,7 +26,7 @@ _Dự án 1/2 · Người đọc: AnhSangNguyen0102 · Lập: 13/12/2026 · Cậ
 | 3 | Khung OpsPilot, 7 tool chỉ đọc | ✅ 3.1–3.4 xong; ADR 0002, 0003 (nhánh `feat/incident-store` → `feat/live-backend` → `feat/read-only-tools`) |
 | 4 | Agent loop, verifier, runbook RAG | ✅ 4.0–4.4 xong; ADR 0005 |
 | 5 | Snapshot record & replay, tập dữ liệu, chấm điểm | ✅ 5.1–5.4 xong; ADR 0004; đủ 37 ca (10 `dev`, 27 `test`, chưa chấm `test`). Bảng đầu tiên trên `dev`: OpsPilot 5/10, B1 8/10, B2 1/10 (Top-1), xem [`eval/README.md`](../eval/README.md) |
-| 6 | Thực nghiệm, ablation, phân tích ca sai | 🔄 Prompt v5 đã khóa, `test` đã mở. Vòng 1/3 đủ mọi cấu hình, A2 đủ 3 vòng; còn vòng 2–3 của A, A-raw, B2 (hết hạn mức 500 request/ngày). Top-1: B1 24/27, A2 79,0 ± 2,1%, A 19/27, A-raw 18/27, B2 7/27; xem [`docs/results/test.md`](results/test.md) |
+| 6 | Thực nghiệm, ablation, phân tích ca sai | ✅ 6.1–6.4 xong, mỗi cấu hình 3 vòng. Prompt v5 đã khóa, `test` đã mở. Top-1: B1 88,9%, A2 79,0 ± 2,1%, A 74,1 ± 3,7%, A-raw 71,6 ± 5,7%, B2 24,7 ± 2,1%; xem [`docs/results/test.md`](results/test.md) |
 | 7–8 | Còn lại | ⬜ |
 
 ### Những điểm đã thay đổi so với kế hoạch ban đầu
@@ -403,10 +403,10 @@ Kèm ADR 0004 (định dạng snapshot, đồng hồ đóng băng).
 
 | Mã | Công việc | Module / công cụ | Tiêu chí hoàn thành | Giờ | Trạng thái |
 |---|---|---|---|---|---|
-| 6.1 | Ablation trên tập `test`: 7 tool có tham số vs agent dùng `query_promql_raw` tự do | eval/replay.py | Bảng Top-1, Top-3, tool error rate, token và độ trễ trung bình | 3 | 🔄 còn vòng 2–3 |
-| 6.2 | So sánh 2 mô hình (rẻ vs mạnh), mỗi cấu hình ≥ 3 lần | llm/client.py | Mean ± std và chi phí USD/incident | 2 | 🔄 A2 đủ 3 vòng, A còn vòng 2–3 |
+| 6.1 | Ablation trên tập `test`: 7 tool có tham số vs agent dùng `query_promql_raw` tự do | eval/replay.py | Bảng Top-1, Top-3, tool error rate, token và độ trễ trung bình | 3 | ✅ Chênh lệch +2,5 điểm, chưa đủ để kết luận |
+| 6.2 | So sánh 2 mô hình (rẻ vs mạnh), mỗi cấu hình ≥ 3 lần | llm/client.py | Mean ± std và chi phí USD/incident | 2 | ✅ Hai model rẻ |
 | 6.3 | Phân tích mọi ca đoán sai Top-1: thiếu dữ liệu, nhầm triệu chứng dây chuyền, ảo giác số liệu, chọn sai tool… | pandas, notebook | Bảng phân loại lỗi kèm 3–5 ví dụ trích từ trace điều tra thật | 3 | ✅ |
-| 6.4 | `eval/report.py` vẽ biểu đồ vào `docs/results/`; tùy chọn bật Tempo nếu dư RAM | matplotlib | Bộ biểu đồ sẵn sàng cho README và blog | 2 | ✅ (chạy lại khi đủ 3 vòng; không bật Tempo) |
+| 6.4 | `eval/report.py` vẽ biểu đồ vào `docs/results/`; tùy chọn bật Tempo nếu dư RAM | matplotlib | Bộ biểu đồ sẵn sàng cho README và blog | 2 | ✅ (không bật Tempo) |
 
 ### Tuần 7 — Guardrails, executor an toàn và triển khai Azure (12 giờ)
 

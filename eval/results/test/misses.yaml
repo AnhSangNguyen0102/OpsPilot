@@ -46,7 +46,11 @@ misses:
   - config: a
     incident: orders-db-pool-tight
     cause: missing_check
-    note: never asked how fast postgres is for inventory (7 ms), so a slow database looked likely
+    note: two runs never asked how fast postgres is for inventory; the third saw 7 ms there and still blamed postgres
+  - config: a
+    incident: payment-provider-latency
+    cause: neighbour_category
+    note: run 3 only; names the slow payment provider as the cause, then files it as false_alarm
   - {config: a2, incident: payment-provider-blip, cause: stale_now}
   - {config: a2, incident: redis-latency-blip, cause: stale_now}
   - {config: a2, incident: payments-error-blip, cause: stale_now}

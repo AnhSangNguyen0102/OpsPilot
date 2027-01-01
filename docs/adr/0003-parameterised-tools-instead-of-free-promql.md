@@ -75,15 +75,15 @@ How the tools are built (task 3.3):
 - Seven tools is a guess at the sweet spot; with many more, choosing the tool
   becomes the hard part (open question in R2).
 
-## Outcome of the ablation (2026-12-28, preliminary)
+## Outcome of the ablation (2027-01-01)
 
-One run each over the 27 `test` incidents, `gemini-3.5-flash-lite`; two more runs are pending.
+Three runs each over the 27 `test` incidents, `gemini-3.5-flash-lite`.
 Numbers: [docs/results/test.md](../results/test.md).
 
 - **Not confirmed: fewer query errors.** The model wrote valid PromQL almost every time (1 failed
-  call in 174) once the prompt listed the metric labels.
-- **Not shown: better accuracy.** 19/27 against 18/27, far inside the uncertainty.
-- **Confirmed: checkable evidence.** 97% of the cited values could be verified, against 56%. A
+  call in 543) once the prompt listed the metric labels.
+- **Not shown: better accuracy.** 74.1 ± 3.7% against 71.6 ± 5.7%, far inside the uncertainty.
+- **Confirmed: checkable evidence.** 98% of the cited values could be verified, against 52%. A
   named field such as `p95_ms` carries its unit; a bare PromQL result does not.
 - **A new risk:** judgement built into a tool can be wrong for everyone who trusts it. `state_now`
   misled the agent on short blips.

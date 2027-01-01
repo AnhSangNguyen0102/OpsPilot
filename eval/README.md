@@ -28,27 +28,27 @@ uv run python -m eval.report --split test                          # tables and 
 The free tier allows 15 requests a minute and 500 a day per model. A run stops after three
 outages in a row; the same command continues it. Traces are in `traces/` (local, not in git).
 
-## Result on the test split, 2026-12-28
+## Result on the test split, 2026-12-28 to 2027-01-01
 
 27 incidents, prompt v5. Full tables and charts: [docs/results/test.md](../docs/results/test.md).
-**Preliminary:** A, A-raw and B2 have one of three runs; the daily quota ran out.
+Three runs per configuration, spread over two days because of the daily quota; same code and prompt.
 
 | Configuration | Runs | Top-1 | Right action | Cost per incident |
 |---|---|---|---|---|
 | B1: hand-written rules | 1 (deterministic) | **88.9%** (24/27) | **77.8%** (21/27) | - |
 | A2: OpsPilot, `gemini-3.1-flash-lite` | 3 | 79.0 ± 2.1% (64/81) | 66.7% (54/81) | $0.0048 |
-| A: OpsPilot, `gemini-3.5-flash-lite` | 1 | 70.4% (19/27) | 66.7% (18/27) | $0.0052 |
-| A-raw: free PromQL | 1 | 66.7% (18/27) | 59.3% (16/27) | $0.0057 |
-| B2: alert only | 1 | 25.9% (7/27) | 40.7% (11/27) | $0.0004 |
+| A: OpsPilot, `gemini-3.5-flash-lite` | 3 | 74.1 ± 3.7% (60/81) | 64.2% (52/81) | $0.0051 |
+| A-raw: free PromQL | 3 | 71.6 ± 5.7% (58/81) | 65.4% (53/81) | $0.0060 |
+| B2: alert only | 3 | 24.7 ± 2.1% (20/81) | 40.7% (33/81) | $0.0004 |
 
-- **OpsPilot does not beat the rules.** A is 18.5 points behind (95% interval -37 to 0). The
+- **OpsPilot does not beat the rules.** A is 14.8 points behind (95% interval -31 to 0). The
   rules were written by someone who knew the faults, so they are a hard baseline here and would
   not carry over to another system.
-- **The tools matter.** With them the same model gains 44 points over the alert alone (+26 to +63).
-- **The ablation shows no clear difference** between parameterised tools and free PromQL: +3.7
-  points (-7 to +15). Tool errors were rare in both (0/216 and 1/174). What the parameterised
-  tools do buy is checkable evidence: 97% verified against 56%. Of the 27 failed checks of A-raw,
-  26 are units ("ms" on a bare number), not wrong values.
+- **The tools matter.** With them the same model gains 49 points over the alert alone (+31 to +68).
+- **The ablation shows no clear difference** between parameterised tools and free PromQL: +2.5
+  points (-6 to +11). Tool errors were rare in both (0/646 and 1/543). What the parameterised
+  tools do buy is checkable evidence: 98% verified against 52%. Of the 90 failed checks of A-raw,
+  88 are units ("ms" on a bare number), not wrong values.
 - **No false alarm was recognised** (0/3 per run), a fault of our own tool: `state_now` looks
   back two minutes and called two blips "slow" that had ended before the alert.
 - **No unsafe action was proposed.** The report schema makes one impossible, so this confirms the
@@ -56,6 +56,8 @@ outages in a row; the same command continues it. Traces are in `traces/` (local,
 - Why each incident was missed, with values from the traces: last section of the report.
 - The two `low-memory-limit` cases are arguable: a release set the limit too low, which A2 calls
   `k8s_config` and the label `resource_oom`. Its explanation and rollback are right. Labels stay.
+- **The two models cannot be told apart:** A is 4.9 points behind A2 (-19 to +9), at about the same
+  cost.
 - A2 is a second cheap model, not a strong one. `gemini-helium` has 20 free requests a day; run
   `--configs a-strong` once billing is on.
 
